@@ -50,5 +50,5 @@ pnpm --filter @moa/app build:web            # 웹 정적 빌드 → apps/app/dis
 pnpm db:start | db:reset | db:test | db:types
 cd apps/app && npx expo install <pkg>       # 앱 의존성은 항상 expo install로 (SDK 호환 버전)
 ```
-환경별(웹·Windows/Android·Mac/iOS) 빌드·확인 명령은 **`docs/build-commands.md`** 참고.
+환경별(웹·Windows/Android·Mac/iOS) 빌드·확인 명령은 **`docs/build-commands.md`** 참고. 스테이징(Supabase 스테이징 + Vercel Preview, 실제 OAuth) 설정은 **`docs/deploy-staging.md`**.
 Expo API는 SDK마다 바뀐다 — `apps/app/AGENTS.md` 참고, 기억이 아니라 버전별 문서를 확인할 것.

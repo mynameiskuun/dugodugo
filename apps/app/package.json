@@ -52,7 +52,7 @@
   },
   "scripts": {
     "web": "expo start --web",
-    "build:web": "expo export --platform web && node scripts/sw-precache.mjs",
+    "build:web": "node scripts/check-web-env.mjs && expo export --platform web && node scripts/sw-precache.mjs",
     "start": "expo start --dev-client",
     "start:go": "expo start --go",
     "android": "expo run:android",

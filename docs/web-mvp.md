@@ -42,7 +42,7 @@
 | CAT-03 칩 개수 | 현재 상태 필터(CAT-04)와 AND로 센다 — 칩을 눌렀을 때 보일 개수와 같게 |
 | 실패 처리 | 네트워크·인증·5xx는 재시도, 제약 위반 등은 버리고 홈에 "저장하지 못한 변경 N건" 표시. 오프라인 중 다른 기기에서 카테고리가 삭제됐으면 미분류로 저장 |
 | 계정 전환 | 대기열 작업마다 user_id를 두고 현재 로그인 사용자 것만 업로드·표시 |
-| 배포 시 필요 | Vercel에서 `/items/:id`, `/items/:id/edit`를 내보낸 `items/[id].html`, `items/[id]/edit.html`로 rewrite 해야 직접 진입·새로고침이 된다 (아직 `vercel.json` 없음) |
+| 배포 | 루트 `vercel.json`: `/items/:id`, `/items/:id/edit` → 내보낸 `items/[id].html`, `items/[id]/edit.html` rewrite, `sw.js` no-cache, `_expo/static` 장기 캐시. 로컬에서 대체 파일로 직접 진입 시 하이드레이션 정상 확인, **Vercel rewrite 동작은 첫 Preview 배포에서 확인** (`docs/deploy-staging.md` 5장) |
 
 ## 3. 웹 MVP 오픈 이슈
 
