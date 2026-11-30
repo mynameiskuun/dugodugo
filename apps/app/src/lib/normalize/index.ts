@@ -1,16 +1,44 @@
 /**
- * URL 정규화 (PRD 7.3 NORM-01~04). M1에서 구현한다.
- * 이 모듈은 순수 함수만 둔다 — 네트워크가 필요한 단축 링크 해제(NORM-03)는 기기 네이티브 계층에서 처리.
+ * URL 정규화 (PRD 7.3 NORM-01~04). 순수 함수만 둔다.
+ * 네트워크가 필요한 단축 링크 해제(NORM-03)는 여기서 "어디서 해제할지"만 판별하고,
+ * 실제 해제는 개방형 = Edge Function, 폐쇄형 = 네이티브 기기(웹은 해제하지 않음)에서 한다.
  */
+import { extractUrl } from './extract-url';
+import { normalizeUrl } from './normalize-url';
+import { detectPlatform, shortLinkResolution, type Platform, type ShortLinkResolution } from './platform';
 
-const URL_PATTERN = /https?:\/\/[^\s<>"']+/i;
+export { extractUrl } from './extract-url';
+export { normalizeUrl } from './normalize-url';
+export {
+  CLOSED_PLATFORMS,
+  OPEN_PLATFORMS,
+  detectPlatform,
+  isClosedPlatform,
+  shortLinkResolution,
+  type ClosedPlatform,
+  type Platform,
+  type ShortLinkResolution,
+} from './platform';
 
-/** NORM-01: 공유 텍스트에서 첫 번째 http(s) URL을 추출하고, 나머지 문구는 메모 초깃값으로 돌려준다. */
-export function extractUrl(text: string): { url: string | null; rest: string } {
-  const match = text.match(URL_PATTERN);
-  if (!match) return { url: null, rest: text.trim() };
-  const rest = (text.slice(0, match.index) + text.slice(match.index! + match[0].length))
-    .replace(/\s+/g, ' ')
-    .trim();
-  return { url: match[0], rest };
+export type AnalyzedShare = {
+  /** 정규화 URL → items.url */
+  url: string | null;
+  /** 공유받은 원문 URL → items.url_raw */
+  urlRaw: string | null;
+  platform: Platform | null;
+  isClosed: boolean;
+  shortLink: ShortLinkResolution;
+  /** URL을 뺀 나머지 문구 → 메모 초깃값 제안 */
+  memoSuggestion: string;
+};
+
+/** NORM-01~04를 순서대로 적용한다 (PRD 10장 파이프라인 1·3단계, 단축 링크 해제 전). */
+export function analyzeUrl(sharedText: string): AnalyzedShare {
+  const { url: raw, rest } = extractUrl(sharedText);
+  if (!raw) {
+    return { url: null, urlRaw: null, platform: null, isClosed: false, shortLink: 'none', memoSuggestion: rest };
+  }
+  const url = normalizeUrl(raw);
+  const { platform, isClosed } = detectPlatform(url);
+  return { url, urlRaw: raw, platform, isClosed, shortLink: shortLinkResolution(url), memoSuggestion: rest };
 }

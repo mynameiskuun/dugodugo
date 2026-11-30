@@ -20,5 +20,6 @@ export const supabase = createClient(url, anonKey, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: isWeb, // 웹 OAuth 리다이렉트 처리
+    flowType: 'pkce', // 웹·네이티브 모두 code 교환 방식 (AUTH-01)
   },
 });
