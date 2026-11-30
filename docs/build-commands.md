@@ -12,6 +12,8 @@
 ```bash
 pnpm db:start        # 로컬 스택 기동 + apps/app/.env.local 자동 생성 (URL·publishable 키)
 pnpm env:local       # 스택이 이미 떠 있을 때 .env.local 만 다시 생성
+pnpm env:lan         # 같은 Wi-Fi 휴대폰용: Supabase URL을 PC의 사설망 IP로 (개발 서버 재시작 필요)
+pnpm db:reset        # DB 초기화 + 마이그레이션 + supabase/seed.sql(테스트 계정)
 pnpm db:test         # pgTAP
 pnpm test:integration  # 실제 로컬 API·RLS로 대기열 전송 검증 (Jest)
 pnpm db:stop
@@ -19,6 +21,31 @@ pnpm db:stop
 
 - 로컬 개발 프로필은 `apps/app/.env.local` 하나다. Expo가 `.env`보다 우선하므로 다른 값이 섞이지 않는다. 단 **셸 환경변수가 가장 우선**이니 `EXPO_PUBLIC_SUPABASE_*`를 셸에 설정해 두지 말 것. 개발 서버 콘솔의 `[supabase] <url>` 로그로 접속 대상을 확인.
 - `.env.local`은 `expo export`(build:web)에도 적용된다. 로컬에서 만든 `dist/`는 로컬 스택을 가리키므로 **배포용으로 올리지 않는다** — 배포 빌드는 Vercel 환경변수로 Vercel에서 한다.
+
+### 0-1. 로그인 없이 이후 흐름 확인 (개발용 테스트 계정)
+
+- 개발 서버(`pnpm dev`)의 로그인 화면 아래 **"개발 모드 · 로컬 Supabase"** 상자에서 바로 로그인한다.
+  - 테스트 계정 1 (`dev1@moa.test`): 프로필 있음 → 바로 보관함
+  - 테스트 계정 2 (`dev2@moa.test`): 프로필 없음 → 온보딩(프로필 입력)부터
+- 계정은 `supabase/seed.sql`이 만든다 (`db:start`·`db:reset` 때 적용, 로컬 전용). 비밀번호는 `.env.local`의 `EXPO_PUBLIC_DEV_LOGIN_PASSWORD`.
+- 보이는 조건: 개발 빌드(`__DEV__`) + Supabase 주소가 로컬·사설망 + 비밀번호 설정. **운영 빌드(`build:web`)에는 코드·계정·비밀번호가 포함되지 않는다** (빌드 결과에서 확인함).
+- 로그인이 안 되면 `pnpm db:reset`으로 시드를 다시 넣는다.
+
+### 0-2. 휴대폰에서 개발 서버 확인
+
+| 방법 | 절차 | 한계 |
+| --- | --- | --- |
+| **같은 Wi-Fi (iPhone·Android)** | ① `pnpm env:lan` → 개발 서버 재시작 ② PC 방화벽에서 8081·54321 허용(관리자 PowerShell, 아래) ③ 휴대폰에서 `http://<PC IP>:8081` | `http://IP`는 보안 출처가 아니라 **서비스 워커 미동작** → "완전 오프라인 재실행"은 확인 불가 (저장·필터·대기열은 가능). 끝나면 `pnpm env:local`로 되돌린다 |
+| **Android USB** | Android platform-tools 설치 → `adb reverse tcp:8081 tcp:8081`, `adb reverse tcp:54321 tcp:54321` → 휴대폰에서 `http://localhost:8081` | 없음 (`localhost`라 서비스 워커 동작, `.env.local` 변경 불필요). PC Chrome `chrome://inspect`로 휴대폰 콘솔 확인 |
+
+방화벽 규칙은 **관리자 권한 PowerShell**에서 실행한다 (일반 창은 "액세스가 거부되었습니다"). Wi-Fi가 **공용(Public)** 네트워크로 잡혀 있으면 Private 규칙이 적용되지 않으니, 집·사무실 등 신뢰하는 Wi-Fi일 때만 개인(Private)으로 바꾼다. 같은 서브넷에서만 접속을 허용한다.
+
+```powershell
+Get-NetConnectionProfile                                                   # NetworkCategory 확인
+Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Private  # 신뢰하는 네트워크일 때만
+New-NetFirewallRule -DisplayName "moa dev (8081, 54321)" -Direction Inbound -Protocol TCP -LocalPort 8081,54321 -Action Allow -Profile Private -RemoteAddress LocalSubnet
+Remove-NetFirewallRule -DisplayName "moa dev (8081, 54321)"                 # 테스트 끝나면 삭제
+```
 
 ---
 

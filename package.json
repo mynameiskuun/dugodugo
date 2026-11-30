@@ -12,6 +12,7 @@
     "test": "pnpm -r --if-present test",
     "db:start": "supabase start && pnpm env:local",
     "env:local": "node scripts/env-local.mjs",
+    "env:lan": "node scripts/env-local.mjs --lan",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
