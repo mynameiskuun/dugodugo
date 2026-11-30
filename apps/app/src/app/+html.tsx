@@ -1,10 +1,14 @@
-import { ScrollViewStyleReset } from 'expo-router/html';
+import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
 
-/** 웹 정적 렌더링용 HTML 셸 (웹 전용, 네이티브에서는 쓰이지 않음) */
+/**
+ * 웹 정적 렌더링용 HTML 셸 (웹 전용, 네이티브에서는 쓰이지 않음).
+ * SDK 58 스트리밍 렌더러는 앱 번들 <script>·CSS를 headNodes/bodyNodes로 넘긴다 — 빠뜨리면 JS가 로드되지 않는다.
+ */
 export default function Root({ children }: PropsWithChildren) {
+  const { htmlAttributes, bodyAttributes, headNodes, bodyNodes } = useServerDocumentContext();
   return (
-    <html lang="ko">
+    <html lang="ko" {...htmlAttributes}>
       <head>
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
@@ -20,8 +24,12 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <ScrollViewStyleReset />
         <script dangerouslySetInnerHTML={{ __html: registerServiceWorker }} />
+        {headNodes}
       </head>
-      <body>{children}</body>
+      <body {...bodyAttributes}>
+        {children}
+        {bodyNodes}
+      </body>
     </html>
   );
 }
