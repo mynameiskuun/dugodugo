@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-checks.mjs\"",
+            "timeout": 600,
+            "statusMessage": "lint · typecheck · test 실행 중..."
+          }
+        ]
+      }
+    ]
+  }
+}

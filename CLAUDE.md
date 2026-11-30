@@ -16,6 +16,13 @@ SNS 저장 게시물 통합 보관·공유 앱. **요구사항의 원본은 `doc
 - 구현 대상은 P0. 마일스톤 순서는 PRD 14장(M0~M9).
 - 권한은 서버 RLS로 강제. 클라이언트 숨김만으로 처리하지 않는다.
 
+## 테스트 규칙 (상세: `docs/testing.md`)
+- 기대값은 PRD의 AC·표에서 가져온다. 구현을 보고 기대값을 만들지 않는다.
+- 경계값·실패 경로·부정 테스트(권한 거부, RULE 위반 차단) 필수. 호출 여부가 아니라 결과 상태를 단언.
+- DB·RLS·RPC는 모킹 금지 — 로컬 Supabase(pgTAP/실제 클라이언트)로 검증.
+- 실패하는 테스트를 skip·삭제·기대값 변경으로 통과시키지 않는다.
+- 기능 단위 완료 시 `test-reviewer` 에이전트로 AC 대조 리뷰. DB 변경 시 `pnpm db:test` 별도 실행 (Stop 훅은 lint·typecheck·test만).
+
 ## 확정된 기술 결정 (2026-11-26)
 | 영역 | 결정 |
 | --- | --- |
@@ -43,4 +50,5 @@ pnpm --filter @moa/app build:web            # 웹 정적 빌드 → apps/app/dis
 pnpm db:start | db:reset | db:test | db:types
 cd apps/app && npx expo install <pkg>       # 앱 의존성은 항상 expo install로 (SDK 호환 버전)
 ```
+환경별(웹·Windows/Android·Mac/iOS) 빌드·확인 명령은 **`docs/build-commands.md`** 참고.
 Expo API는 SDK마다 바뀐다 — `apps/app/AGENTS.md` 참고, 기억이 아니라 버전별 문서를 확인할 것.
