@@ -9,6 +9,7 @@ import { Spacing } from '@/constants/theme';
 import { profileStateFrom, resolveAuthRoute } from '@/features/auth/auth-route';
 import { useMyProfile } from '@/features/auth/profile-api';
 import { signOut, startSessionListener, useSession } from '@/features/auth/session';
+import { useItemSync } from '@/features/items/items-api';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function RootLayout() {
@@ -34,6 +35,8 @@ function AuthGatedStack() {
     signedIn: !!session,
     profile: profileStateFrom({ data: profile.data, isError: profile.isError }),
   });
+  // SHARE-07: 앱에 들어온(프로필까지 있는) 사용자의 오프라인 대기열만 업로드한다
+  useItemSync(route === 'app' ? session?.user.id : undefined);
 
   if (route === 'loading') {
     return (
@@ -65,6 +68,9 @@ function AuthGatedStack() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="share" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" options={{ headerShown: true, title: '설정' }} />
+        <Stack.Screen name="items/new" options={{ headerShown: true, title: '링크 추가' }} />
+        <Stack.Screen name="items/[id]/index" options={{ headerShown: true, title: '상세' }} />
+        <Stack.Screen name="items/[id]/edit" options={{ headerShown: true, title: '정보 수정' }} />
       </Stack.Protected>
       <Stack.Protected guard={route === 'onboarding'}>
         <Stack.Screen name="onboarding/profile" />

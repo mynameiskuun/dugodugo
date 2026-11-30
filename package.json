@@ -2,7 +2,9 @@
   "name": "moa",
   "private": true,
   "packageManager": "pnpm@12.23.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "pnpm --filter @moa/app web",
     "lint": "pnpm -r --if-present lint",
@@ -13,7 +15,8 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
-    "db:types": "supabase gen types typescript --local > apps/app/src/lib/supabase/database.types.ts"
+    "db:types": "supabase gen types typescript --local > apps/app/src/lib/supabase/database.types.ts",
+    "test:integration": "pnpm --filter @moa/app test:integration"
   },
   "devDependencies": {
     "supabase": "^2"

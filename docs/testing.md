@@ -78,7 +78,8 @@
 | --- | --- | --- |
 | 단위·컴포넌트 (Jest) | `apps/app/src/**/__tests__/*.test.ts(x)` | `pnpm test` |
 | DB·RLS (pgTAP) | `supabase/tests/*.test.sql` | `pnpm db:test` (Docker 필요) |
-| E2E (Playwright, M2 도입) | `e2e/` | 추후 추가 |
+| 통합 (Jest + 실제 로컬 Supabase API·RLS) | `apps/app/src/**/__integration__/*.int.test.ts` | `pnpm test:integration` (`pnpm db:start` 필요, `pnpm test`·Stop 훅·CI에는 미포함) |
+| E2E (Playwright 검토) | `e2e/` | 추후 추가 |
 
 ---
 

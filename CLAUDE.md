@@ -35,7 +35,7 @@ SNS 저장 게시물 통합 보관·공유 앱. **요구사항의 원본은 `doc
 | 백엔드 | Supabase 클라우드 (운영·스테이징). 웹·앱이 같은 스키마·API 사용 |
 | 로컬 개발 | Docker + Supabase CLI 로컬 스택 (`pnpm db:start`) |
 | 네이티브 빌드(보류) | EAS Build. Android: development·preview = APK, production = AAB, minSdk 29 |
-| 상태 | Zustand + React Query. 오프라인 대기열: 네이티브 expo-sqlite / 웹 IndexedDB (M2에서 결정) |
+| 상태 | Zustand + React Query. 오프라인 대기열(`lib/offline-queue`): 네이티브 expo-sqlite kv-store / 웹 IndexedDB + 서비스 워커 앱 셸 캐시 (M2 구현, `docs/web-mvp.md` 2-1) |
 | 테스트 | Jest(jest-expo), pgTAP(`supabase/tests`), E2E는 웹 기준 Playwright 검토(M2) — 네이티브는 Maestro |
 | 패키지 | pnpm workspace (`node-linker=hoisted`), 의존성 빌드 스크립트는 `pnpm-workspace.yaml`의 `allowBuilds`로만 허용 |
 | 분석·관측 | PostHog, Sentry |

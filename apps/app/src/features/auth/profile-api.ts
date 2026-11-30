@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { supabase } from '@/lib/supabase/client';
 
+import { readCachedProfile, writeCachedProfile } from './profile-cache';
 import type { AvatarColor } from './profile-rules';
 
 export type Profile = {
@@ -17,6 +18,9 @@ export function useMyProfile(userId: string | undefined) {
   return useQuery({
     queryKey: profileKey(userId),
     enabled: !!userId,
+    // 오프라인 재실행: 기기에 둔 마지막 프로필로 바로 앱에 들어가고, 서버 조회는 즉시 다시 한다
+    initialData: () => (userId ? readCachedProfile(userId) : undefined),
+    initialDataUpdatedAt: 0,
     queryFn: async (): Promise<Profile | null> => {
       const { data, error } = await supabase
         .from('profiles')
@@ -24,6 +28,7 @@ export function useMyProfile(userId: string | undefined) {
         .eq('id', userId!)
         .maybeSingle();
       if (error) throw error;
+      writeCachedProfile(userId!, data);
       return data;
     },
   });
@@ -47,6 +52,9 @@ export function useCreateProfile() {
       if (error) throw error;
       return data;
     },
-    onSuccess: (profile) => qc.setQueryData(profileKey(profile.id), profile),
+    onSuccess: (profile) => {
+      writeCachedProfile(profile.id, profile);
+      qc.setQueryData(profileKey(profile.id), profile);
+    },
   });
 }

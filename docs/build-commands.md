@@ -13,6 +13,7 @@
 pnpm db:start        # 로컬 스택 기동 + apps/app/.env.local 자동 생성 (URL·publishable 키)
 pnpm env:local       # 스택이 이미 떠 있을 때 .env.local 만 다시 생성
 pnpm db:test         # pgTAP
+pnpm test:integration  # 실제 로컬 API·RLS로 대기열 전송 검증 (Jest)
 pnpm db:stop
 ```
 
@@ -25,7 +26,7 @@ pnpm db:stop
 
 ```bash
 pnpm dev                                    # 개발 서버 http://localhost:8081
-pnpm --filter @moa/app build:web            # 정적 빌드 → apps/app/dist
+pnpm --filter @moa/app build:web            # 정적 빌드 → apps/app/dist (+ 서비스 워커 precache 목록·버전 생성)
 npx serve apps/app/dist                     # 배포 결과물 로컬 확인 http://localhost:3000
 ```
 
