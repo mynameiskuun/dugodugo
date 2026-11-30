@@ -16,6 +16,11 @@ SNS 저장 게시물 통합 보관·공유 앱. **요구사항의 원본은 `doc
 - 구현 대상은 P0. 마일스톤 순서는 PRD 14장(M0~M9).
 - 권한은 서버 RLS로 강제. 클라이언트 숨김만으로 처리하지 않는다.
 
+## 브랜치 규칙 (상세: `docs/deploy-staging.md` 0장)
+- 흐름: **`dev`에서 기능 브랜치(`feat/…`, `fix/…`, `chore/…`) 생성 → PR로 `dev` merge → 스테이징에서 확인 → `dev`→`main` PR로 최종 merge**.
+- 작업 시작 시 최신 `origin/dev`에서 분기한다. `dev`·`main`에 직접 커밋·push하지 않는다. PR 대상은 기본 `dev`.
+- 테스트용 설정값(Vercel Preview 환경변수, Supabase 스테이징 Site URL·Redirect URLs, GitHub secrets)은 모두 `dev` 기준. Vercel은 `dev`만 배포(`scripts/vercel-ignore-build.sh`), CI는 `dev` push 시 스테이징에 마이그레이션 적용.
+
 ## 테스트 규칙 (상세: `docs/testing.md`)
 - 기대값은 PRD의 AC·표에서 가져온다. 구현을 보고 기대값을 만들지 않는다.
 - 경계값·실패 경로·부정 테스트(권한 거부, RULE 위반 차단) 필수. 호출 여부가 아니라 결과 상태를 단언.

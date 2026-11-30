@@ -1,4 +1,4 @@
-# 스테이징 배포 (Supabase 스테이징 + Vercel Preview)
+# 스테이징 배포 (dev 브랜치 → Supabase 스테이징 + Vercel)
 
 > 목적: 카카오·Google 실제 로그인과 PWA(설치·서비스 워커·공유 대상·오프라인)를 **어느 기기에서나 HTTPS로** 확인한다.
 > 로컬 개발은 그대로 `pnpm db:start` + 개발용 테스트 계정(`build-commands.md` 0-1)으로 한다.
@@ -12,14 +12,30 @@
                    └ OAuth 콜백: https://<ref>.supabase.co/auth/v1/callback ◀── 카카오 / Google
 ```
 
-`<ref>` = Supabase 프로젝트 ID, `<team>` = Vercel 팀(계정) slug.
+`<ref>` = Supabase 프로젝트 ID, `<project>` = Vercel 프로젝트 이름, `<team>` = Vercel 팀(계정) slug.
+
+## 0. 브랜치와 환경
+
+```
+기능 브랜치 (feat/…, fix/…)  ──PR──▶  dev  ──확인 후 PR──▶  main
+   CI만 (배포 없음)                    CI + 스테이징 배포           CI (운영 배포는 준비 후)
+```
+
+| 브랜치 | CI | Vercel | Supabase | 로그인 |
+| --- | --- | --- | --- | --- |
+| 기능 브랜치 | PR에서 실행 | 빌드 건너뜀 | 로컬(`pnpm db:start`) | 개발용 테스트 계정 |
+| **dev** | push·PR에서 실행 + **스테이징 마이그레이션 자동 적용** | **스테이징 배포** `https://<project>-git-dev-<team>.vercel.app` | **스테이징** | 실제 카카오·Google |
+| main | push·PR에서 실행 | 빌드 건너뜀 (운영 준비 후 켬) | 운영(예정) | — |
+
+- 배포 대상 브랜치는 `scripts/vercel-ignore-build.sh`의 `DEPLOY_BRANCHES` 한 곳에서 정한다. 운영을 켤 때 `main`을 추가하고 Vercel **Production** 환경변수를 운영 값으로 넣는다.
+- 모든 테스트용 설정값(Vercel 환경변수, Supabase Site URL·Redirect URLs, GitHub secrets)은 **dev**를 기준으로 한다.
 
 ---
 
 ## 1. Supabase 스테이징 프로젝트 (계정 보유자)
 
 1. [supabase.com](https://supabase.com) → New project. 이름 `moa-staging`, 리전 **Northeast Asia (Seoul)**. DB 비밀번호는 비밀번호 관리자에 보관.
-2. 마이그레이션 적용 (저장소 루트):
+2. 첫 마이그레이션 적용 (이후에는 dev에 merge될 때 CI가 자동 적용 — 7장). 저장소 루트에서:
    ```powershell
    pnpm exec supabase login
    ```
@@ -52,14 +68,14 @@
 ## 3. Supabase Auth URL 설정 (대시보드)
 
 Authentication → **URL Configuration**
-- **Site URL**: 스테이징 대표 주소 (예: Vercel 브랜치 별칭 `https://moa-git-<branch>-<team>.vercel.app`, 또는 스테이징용 고정 도메인)
-- **Redirect URLs**: `https://*-<team>.vercel.app/**` — 모든 Preview 배포 주소 허용. 앱은 로그인 후 `window.location.origin`으로 돌아온다(`features/auth/oauth.web.ts`).
+- **Site URL**: dev 브랜치 고정 주소 `https://<project>-git-dev-<team>.vercel.app` (Vercel → Deployments → dev 배포의 Domains에 표시된 값 그대로)
+- **Redirect URLs**: `https://<project>-git-dev-<team>.vercel.app/**` — 앱은 로그인 후 `window.location.origin`으로 돌아온다(`features/auth/oauth.web.ts`). 배포는 dev만 하므로 와일드카드는 필요 없다.
 
 ## 4. Vercel 프로젝트 (계정 보유자)
 
 1. [vercel.com](https://vercel.com) → Add New → Project → GitHub 저장소 `moa` Import.
 2. **Root Directory는 저장소 루트 그대로.** 빌드 설정은 루트 `vercel.json`이 정한다 (설치 `pnpm install --frozen-lockfile`, 빌드 `pnpm --filter @moa/app build:web`, 출력 `apps/app/dist`).
-3. Settings → **Environment Variables** (환경: **Preview**):
+3. Settings → **Environment Variables** — 환경 **Preview**, 브랜치 **`dev`** 로 지정 ("Preview" 선택 후 Git branch에 `dev` 입력):
 
    | 이름 | 값 |
    | --- | --- |
@@ -69,16 +85,17 @@ Authentication → **URL Configuration**
 
    - `EXPO_PUBLIC_*`는 번들에 그대로 들어가는 공개 값이다. **secret / service_role 키는 넣지 않는다.**
    - `EXPO_PUBLIC_DEV_LOGIN_PASSWORD`는 넣지 않는다 (개발용 테스트 로그인은 운영 빌드·클라우드 주소에서 어차피 숨겨진다).
-   - Production 환경 변수는 운영 Supabase 프로젝트를 만들 때 따로 넣는다.
+   - **Production에는 아무것도 넣지 않는다.** main은 빌드를 건너뛴다(0장). 운영 Supabase를 만들 때 운영 값으로 넣는다.
    - 빌드 첫 단계(`scripts/check-web-env.mjs`)가 Vercel 빌드에서 위 값을 검사해, **값 누락·http·로컬/사설망 주소·secret 키·개발용 비밀번호**가 있으면 빌드를 멈춘다 (값은 로그에 찍지 않는다).
    - `vercel.json`이 기본 보안 헤더(`nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, 카메라·마이크·위치 권한 차단)를 붙인다.
-4. 브랜치를 push하면 Preview 배포가 생긴다 (PR이 있으면 PR에 주소가 달린다).
+4. Settings → Git → **Production Branch는 `main` 그대로** 둔다 (dev는 Preview 환경으로 배포된다).
+5. dev에 push(merge)되면 dev 배포가 갱신된다. 기능 브랜치·main 커밋에는 Vercel 상태가 "Ignored Build Step"으로 표시된다 (실패 아님).
 
 ## 5. 첫 배포 확인 체크리스트
 
 | 확인 | 방법 |
 | --- | --- |
-| 앱 로드 | Preview 주소 접속 → 로그인 화면. 개발용 테스트 계정 상자가 **보이지 않아야** 한다 |
+| 앱 로드 | dev 주소 접속 → 로그인 화면. 개발용 테스트 계정 상자가 **보이지 않아야** 한다 |
 | 카카오·Google 로그인 | 휴대폰에서 각각 로그인 → 프로필 입력 → 보관함. 실패 시 카카오 `KOE006`·Google `redirect_uri_mismatch` = 2장 콜백 URI 오타, Supabase로 돌아온 뒤 실패 = 3장 Redirect URLs |
 | 동적 경로 (`vercel.json` rewrites) | 항목 상세에서 **새로고침**, 상세 주소를 새 탭에 직접 붙여넣기 → 404 없이 열려야 한다. 404면 rewrite 대상을 `/items/[id].html`로 바꿔 본다 (Expo 문서에 정적 출력용 Vercel rewrite 예시가 없어 첫 배포에서 확인 필요) |
 | 서비스 워커 헤더 | `curl -I https://<preview>/sw.js` → `Cache-Control: no-cache` |
@@ -87,5 +104,19 @@ Authentication → **URL Configuration**
 
 ## 6. 이후 운영
 
-- 새 마이그레이션이 생기면 스테이징에 `pnpm exec supabase db push` (CI 자동화는 후속 과제).
+- 새 마이그레이션은 dev에 merge되면 CI `staging-db` job이 앱·DB 테스트 통과 후 스테이징에 적용한다 (seed 제외). secrets가 없으면 건너뛰고 Actions에 notice를 남긴다.
 - 스테이징 DB에는 실제 계정이 쌓인다. 테스트 후 정리는 대시보드 Authentication → Users에서 삭제(프로필·아이템은 cascade 삭제).
+
+## 7. GitHub 설정 (저장소 관리자)
+
+**Actions secrets** (Settings → Secrets and variables → Actions → New repository secret) — CI가 dev에서 스테이징 마이그레이션을 적용할 때 쓴다:
+
+| 이름 | 값 | 얻는 곳 |
+| --- | --- | --- |
+| `STAGING_PROJECT_REF` | `<ref>` | Supabase 프로젝트 URL·Settings |
+| `STAGING_DB_PASSWORD` | 스테이징 DB 비밀번호 | 1장 1번에서 정한 값 (Settings → Database에서 재설정 가능) |
+| `SUPABASE_ACCESS_TOKEN` | 개인 액세스 토큰 | supabase.com → Account → Access Tokens |
+
+**권장 브랜치 설정**
+- Settings → General → **Default branch = `dev`** (새 PR의 기본 대상이 dev가 된다).
+- Settings → Branches(또는 Rulesets): **dev·main 모두 PR 필수 + 상태 검사 필수** (`App (lint · typecheck · test · web build)`, `DB (migrations · pgTAP)`). main은 dev에서 오는 PR만 받는 것을 원칙으로 한다.
