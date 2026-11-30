@@ -1,0 +1,31 @@
+node_modules/
+.pnpm-store/
+*.log
+.DS_Store
+Thumbs.db
+
+# env
+.env
+.env.*
+!.env.example
+
+# Expo / RN
+.expo/
+dist/
+web-build/
+apps/app/ios/
+apps/app/android/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+expo-env.d.ts
+
+# Supabase
+supabase/.branches/
+supabase/.temp/
+supabase/.env
+
+# test
+coverage/

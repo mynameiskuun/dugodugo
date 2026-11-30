@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+
+# pnpm 12: 의존성 설치 스크립트는 명시적으로 허용한 것만 실행
+allowBuilds:
+  supabase: true          # Supabase CLI 바이너리 다운로드
+  "@parcel/watcher": false  # prebuilt 바이너리 사용
