@@ -53,12 +53,29 @@
 
 콜백 URI는 둘 다 **`https://<ref>.supabase.co/auth/v1/callback`** 하나다.
 
-### 카카오 ([developers.kakao.com](https://developers.kakao.com))
-1. 내 애플리케이션 → 앱 선택(없으면 생성) → **카카오 로그인 활성화**.
+### 카카오 ([developers.kakao.com](https://developers.kakao.com)) — 이메일을 받지 않는 custom OIDC 공급자
+
+> Supabase **기본 카카오 공급자는 쓰지 않는다.** 기본 공급자는 scope에 `account_email`을 항상 넣어서, 비즈 앱이 아니면 카카오가 **KOE205(설정하지 않은 동의항목: account_email)** 로 거부한다. 대신 scope를 `openid profile_nickname profile_image`로 정한 custom OIDC 공급자 **`custom:kakao`** 를 쓴다 (앱: `features/auth/oauth-types.ts`).
+
+1. 내 애플리케이션 → 앱 선택(없으면 생성) → **카카오 로그인 활성화**, 같은 화면의 **OpenID Connect 활성화**도 켠다.
 2. 카카오 로그인 → **Redirect URI**에 위 콜백 URI 등록.
 3. 보안 → **Client Secret** 발급·활성화.
-4. 동의항목: 닉네임(필수). 이메일은 비즈 앱 전환이 필요해 선택(로컬 `config.toml`도 `email_optional = true`).
-5. Supabase 대시보드 → Authentication → **Sign In / Providers → Kakao**: Enable, Client ID = **REST API 키**, Client Secret = 3번 값, **Allow users without an email** 켜기.
+4. 동의항목: **닉네임, 프로필 사진만** 설정한다. **카카오계정(이메일)은 설정하지 않는다.**
+5. Supabase 대시보드 → Authentication → Sign In / Providers → 기본 **Kakao는 꺼 둔다(Disabled).**
+6. `custom:kakao` 등록 (저장소 루트, PowerShell). 값은 이 창에서만 쓰고 파일에 저장하지 않는다:
+   ```powershell
+   $env:SUPABASE_URL="https://<ref>.supabase.co"; $env:SUPABASE_SECRET_KEY="<Secret key sb_secret_...>"; $env:KAKAO_REST_API_KEY="<REST API 키>"; $env:KAKAO_CLIENT_SECRET="<Client Secret>"
+   ```
+   ```powershell
+   pnpm kakao:oidc
+   ```
+   - `생성 완료: custom:kakao … scopes: openid profile_nickname profile_image, email_optional: true`가 나오면 성공. 다시 실행하면 갱신된다.
+   - Supabase 대시보드 Sign In / Providers 하단 **Custom Providers**에 `custom:kakao`가 보인다. 그 화면의 **Callback URL**이 2번에 등록한 URI와 같은지 확인한다.
+   - 로그인이 카카오 토큰 단계에서 실패하면(PKCE 미지원 의심) `$env:KAKAO_PKCE="false"`를 추가해 다시 실행한다.
+   - 끝나면 창을 닫거나 `Remove-Item Env:SUPABASE_SECRET_KEY, Env:KAKAO_CLIENT_SECRET`.
+
+### 로그인 후 `http://localhost:3000`으로 이동하는 경우
+Supabase는 요청한 돌아올 주소(`redirectTo` = 앱 주소)가 **Redirect URLs 허용 목록에 없으면 Site URL로 보낸다.** 클라우드 프로젝트의 Site URL 기본값이 `http://localhost:3000`이다. → 3장 **URL Configuration**에서 Site URL을 스테이징 앱 주소로 바꾸고, 앱 주소를 Redirect URLs에 `…/**` 형태로 추가한다 (http/https·하위 경로까지 정확히).
 
 ### Google ([console.cloud.google.com](https://console.cloud.google.com))
 1. OAuth 동의 화면: 사용자 유형 External, 게시 상태 **Testing** → **테스트 사용자**에 로그인할 Google 계정 추가 (Testing 상태에선 목록에 있는 계정만 로그인 가능).
