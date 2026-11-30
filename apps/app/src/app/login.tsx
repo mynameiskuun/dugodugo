@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { DevLoginButtons } from '@/features/auth/dev-login-buttons';
 import { signInWithProvider } from '@/features/auth/oauth';
 import { OAUTH_PROVIDERS, type OAuthProvider } from '@/features/auth/oauth-types';
 
@@ -57,6 +58,7 @@ export default function LoginScreen() {
               {error}
             </ThemedText>
           )}
+          <DevLoginButtons />
         </View>
       </SafeAreaView>
     </ThemedView>
