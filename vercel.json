@@ -4,6 +4,7 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm --filter @moa/app build:web",
   "outputDirectory": "apps/app/dist",
+  "ignoreCommand": "bash scripts/vercel-ignore-build.sh",
   "cleanUrls": true,
   "rewrites": [
     { "source": "/items/:id/edit", "destination": "/items/[id]/edit" },
