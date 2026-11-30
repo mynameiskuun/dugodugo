@@ -1,0 +1,129 @@
+import { Link, router, useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useSession } from '@/features/auth/session';
+import { DeleteItemButton } from '@/features/items/components/delete-item-button';
+import { useMyProfile } from '@/features/auth/profile-api';
+import { formatDate } from '@/features/items/format-date';
+import { doneLabel } from '@/features/items/item-rules';
+import { deleteItem, toggleItemDone, useCategories, useItem } from '@/features/items/items-api';
+import { platformLabel } from '@/features/items/platform-label';
+import { useTheme } from '@/hooks/use-theme';
+
+/** S-DETAIL: 상세, RECORD-01 완료 토글, ITEM-07 삭제(확인 시트), ITEM-08 원본 열기(웹: 새 탭) */
+export default function ItemDetailScreen() {
+  const theme = useTheme();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const userId = useSession((s) => s.session?.user.id);
+  const { item, isLoading } = useItem(userId, id);
+  const { data: categories = [] } = useCategories(userId);
+  const timeZone = useMyProfile(userId).data?.timezone;
+
+  if (!item || !userId) {
+    return (
+      <ThemedView style={styles.center}>
+        {isLoading ? <ActivityIndicator /> : <ThemedText themeColor="textSecondary">항목을 찾을 수 없어요</ThemedText>}
+      </ThemedView>
+    );
+  }
+
+  const categoryName = categories.find((c) => c.id === item.category_id)?.name ?? null;
+  const label = doneLabel(categoryName);
+  const source = item.url ?? item.url_raw;
+
+  async function remove() {
+    await deleteItem(userId!, item!.id);
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  }
+
+  return (
+    <ThemedView style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content}>
+        {item.status === 'pending' ? (
+          <View style={styles.pendingBox}>
+            <ThemedText type="smallBold" style={styles.badgeText}>
+              정보 입력 필요
+            </ThemedText>
+            <ThemedText type="small" style={styles.badgeText}>
+              제목을 입력해야 검색할 수 있어요
+            </ThemedText>
+          </View>
+        ) : (
+          <ThemedText style={styles.title}>{item.title}</ThemedText>
+        )}
+
+        <ThemedText type="small" themeColor="textSecondary">
+          {[platformLabel(item.platform), categoryName ?? '미분류', `${formatDate(item.created_at, timeZone)} 저장`].filter(Boolean).join(' · ')}
+        </ThemedText>
+
+        {source ? (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="원본 열기"
+            onPress={() => Linking.openURL(source)}
+            style={[styles.row, { backgroundColor: theme.backgroundElement }]}>
+            <ThemedText type="smallBold">원본 열기</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {source}
+            </ThemedText>
+          </Pressable>
+        ) : null}
+
+        {item.memo ? (
+          <View style={[styles.row, { backgroundColor: theme.backgroundElement }]}>
+            <ThemedText type="smallBold">메모</ThemedText>
+            <ThemedText>{item.memo}</ThemedText>
+          </View>
+        ) : null}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ checked: item.is_done }}
+          accessibilityLabel={item.is_done ? `${label} 취소` : label}
+          onPress={() => toggleItemDone(userId, item)}
+          style={[styles.done, item.is_done ? styles.doneOn : { backgroundColor: theme.backgroundElement }]}>
+          <ThemedText style={item.is_done ? styles.doneOnText : undefined}>
+            {item.is_done && item.done_at ? `✓ ${label} · ${formatDate(item.done_at, timeZone)}` : label}
+          </ThemedText>
+          {item.is_done ? (
+            <ThemedText type="small" style={styles.doneOnText}>
+              다시 누르면 취소
+            </ThemedText>
+          ) : null}
+        </Pressable>
+
+        <View style={styles.actions}>
+          <Link href={{ pathname: '/items/[id]/edit', params: { id: item.id } }} asChild>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={item.status === 'pending' ? '제목 입력' : '수정'}
+              style={StyleSheet.flatten([styles.action, { backgroundColor: theme.backgroundElement }])}>
+              <ThemedText>{item.status === 'pending' ? '제목 입력' : '수정'}</ThemedText>
+            </Pressable>
+          </Link>
+          <DeleteItemButton onDelete={remove} style={[styles.action, { backgroundColor: theme.backgroundElement }]} />
+        </View>
+      </ScrollView>
+
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  content: { padding: Spacing.four, gap: Spacing.three, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  title: { fontSize: 22, lineHeight: 30, fontWeight: 700 },
+  pendingBox: { backgroundColor: '#F76B15', borderRadius: 12, padding: Spacing.three, gap: Spacing.one },
+  badgeText: { color: '#fff' },
+  row: { borderRadius: 12, padding: Spacing.three, gap: Spacing.one, minHeight: 48 },
+  done: { minHeight: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', padding: Spacing.two },
+  doneOn: { backgroundColor: '#30A46C' },
+  doneOnText: { color: '#fff' },
+  actions: { flexDirection: 'row', gap: Spacing.two },
+  action: { flex: 1, minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+});

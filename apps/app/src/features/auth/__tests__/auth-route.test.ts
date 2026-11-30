@@ -1,0 +1,53 @@
+import { profileStateFrom, resolveAuthRoute } from '../auth-route';
+
+describe('AUTH-02 profileStateFrom — 프로필 조회 결과 해석', () => {
+  it('조회 전·조회 중(data undefined, 오류 없음) → unknown', () => {
+    expect(profileStateFrom({ data: undefined, isError: false })).toBe('unknown');
+  });
+  it('행 없음(null) → missing (온보딩 대상)', () => {
+    expect(profileStateFrom({ data: null, isError: false })).toBe('missing');
+  });
+  it('행 있음 → exists', () => {
+    expect(profileStateFrom({ data: { id: 'u1' }, isError: false })).toBe('exists');
+  });
+  it('조회 실패 → error (무한 로딩 방지)', () => {
+    expect(profileStateFrom({ data: undefined, isError: true })).toBe('error');
+  });
+  it('이전에 받은 프로필이 있으면 재조회 실패여도 exists를 유지한다 (일시적 네트워크 오류로 화면이 바뀌지 않게)', () => {
+    expect(profileStateFrom({ data: { id: 'u1' }, isError: true })).toBe('exists');
+  });
+});
+
+// AUTH-01 로그인 → AUTH-02 프로필(표시 이름) 입력 → 앱. 프로필 없이 앱에 들어가면 안 된다.
+describe('AUTH-01/02 resolveAuthRoute', () => {
+  it('세션 확인 전에는 아무 화면도 확정하지 않는다 (로그인 화면 깜빡임 방지)', () => {
+    expect(resolveAuthRoute({ sessionReady: false, signedIn: false, profile: 'unknown' })).toBe('loading');
+    expect(resolveAuthRoute({ sessionReady: false, signedIn: true, profile: 'exists' })).toBe('loading');
+  });
+
+  it('로그아웃 상태 → 로그인', () => {
+    expect(resolveAuthRoute({ sessionReady: true, signedIn: false, profile: 'unknown' })).toBe('login');
+    // 이전 사용자의 프로필 캐시가 남아 있어도 로그아웃이면 로그인으로
+    expect(resolveAuthRoute({ sessionReady: true, signedIn: false, profile: 'exists' })).toBe('login');
+  });
+
+  it('로그인했지만 프로필 조회 중 → loading', () => {
+    expect(resolveAuthRoute({ sessionReady: true, signedIn: true, profile: 'unknown' })).toBe('loading');
+  });
+
+  it('로그인했고 프로필이 없음 → 온보딩(프로필 입력)', () => {
+    expect(resolveAuthRoute({ sessionReady: true, signedIn: true, profile: 'missing' })).toBe('onboarding');
+  });
+
+  it('로그인했지만 프로필 조회 실패 → error (재시도 화면)', () => {
+    expect(resolveAuthRoute({ sessionReady: true, signedIn: true, profile: 'error' })).toBe('error');
+  });
+
+  it('로그아웃 상태면 프로필 오류여도 로그인으로', () => {
+    expect(resolveAuthRoute({ sessionReady: true, signedIn: false, profile: 'error' })).toBe('login');
+  });
+
+  it('로그인했고 프로필이 있음 → 앱', () => {
+    expect(resolveAuthRoute({ sessionReady: true, signedIn: true, profile: 'exists' })).toBe('app');
+  });
+});

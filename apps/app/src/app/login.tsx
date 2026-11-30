@@ -1,0 +1,87 @@
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { signInWithProvider } from '@/features/auth/oauth';
+import { OAUTH_PROVIDERS, type OAuthProvider } from '@/features/auth/oauth-types';
+
+/** S-ONB 로그인 (AUTH-01) */
+export default function LoginScreen() {
+  const [pending, setPending] = useState<OAuthProvider | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function onPress(provider: OAuthProvider) {
+    setPending(provider);
+    setError(null);
+    try {
+      await signInWithProvider(provider);
+    } catch {
+      setError('로그인하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <ThemedView style={styles.container}>
+      <SafeAreaView style={styles.inner}>
+        <View style={styles.header}>
+          <ThemedText type="subtitle">모아</ThemedText>
+          <ThemedText themeColor="textSecondary">여러 SNS에 저장한 게시물을 한곳에 모아요</ThemedText>
+        </View>
+
+        <View style={styles.buttons}>
+          {OAUTH_PROVIDERS.map(({ provider, label, background, color }) => (
+            <Pressable
+              key={provider}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              disabled={pending !== null}
+              onPress={() => onPress(provider)}
+              style={({ pressed }) => [
+                styles.button,
+                { backgroundColor: background, opacity: pressed || (pending && pending !== provider) ? 0.6 : 1 },
+              ]}>
+              {pending === provider ? (
+                <ActivityIndicator color={color} />
+              ) : (
+                <ThemedText style={{ color }}>{label}</ThemedText>
+              )}
+            </Pressable>
+          ))}
+          {error && (
+            <ThemedText type="small" style={styles.error} accessibilityRole="alert">
+              {error}
+            </ThemedText>
+          )}
+        </View>
+      </SafeAreaView>
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  inner: {
+    flex: 1,
+    justifyContent: 'space-between',
+    padding: Spacing.four,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+  },
+  header: { marginTop: Spacing.six, gap: Spacing.two },
+  buttons: { gap: Spacing.three, marginBottom: Spacing.five },
+  button: {
+    minHeight: 52,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#D0D0D0',
+  },
+  error: { color: '#E5484D', textAlign: 'center' },
+});

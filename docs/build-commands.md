@@ -4,11 +4,29 @@
 
 ---
 
+## 0. 로컬 Supabase (최초 1회 + 개발 시작 시)
+
+- 사전 설치: **Docker Desktop** (Windows는 WSL2 백엔드). 실행 중이어야 한다 — 꺼져 있으면 `failed to connect to the docker API at npipe:////./pipe/docker_engine`.
+- `supabase/.env.example` → `supabase/.env` 복사 후 OAuth 키 입력 (로그인 시험 안 하면 더미 값도 가능).
+
+```bash
+pnpm db:start        # 로컬 스택 기동 + apps/app/.env.local 자동 생성 (URL·publishable 키)
+pnpm env:local       # 스택이 이미 떠 있을 때 .env.local 만 다시 생성
+pnpm db:test         # pgTAP
+pnpm test:integration  # 실제 로컬 API·RLS로 대기열 전송 검증 (Jest)
+pnpm db:stop
+```
+
+- 로컬 개발 프로필은 `apps/app/.env.local` 하나다. Expo가 `.env`보다 우선하므로 다른 값이 섞이지 않는다. 단 **셸 환경변수가 가장 우선**이니 `EXPO_PUBLIC_SUPABASE_*`를 셸에 설정해 두지 말 것. 개발 서버 콘솔의 `[supabase] <url>` 로그로 접속 대상을 확인.
+- `.env.local`은 `expo export`(build:web)에도 적용된다. 로컬에서 만든 `dist/`는 로컬 스택을 가리키므로 **배포용으로 올리지 않는다** — 배포 빌드는 Vercel 환경변수로 Vercel에서 한다.
+
+---
+
 ## 1. 웹 (PWA) — Windows / Mac 공통
 
 ```bash
 pnpm dev                                    # 개발 서버 http://localhost:8081
-pnpm --filter @moa/app build:web            # 정적 빌드 → apps/app/dist
+pnpm --filter @moa/app build:web            # 정적 빌드 → apps/app/dist (+ 서비스 워커 precache 목록·버전 생성)
 npx serve apps/app/dist                     # 배포 결과물 로컬 확인 http://localhost:3000
 ```
 

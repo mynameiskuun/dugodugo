@@ -1,5 +1,145 @@
-import { PlaceholderScreen } from '@/components/placeholder-screen';
+import { Link } from 'expo-router';
+import { useMemo } from 'react';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-export default function Screen() {
-  return <PlaceholderScreen screenId="S-HOME" title="보관함" milestone="M2" />;
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useMyProfile } from '@/features/auth/profile-api';
+import { useSession } from '@/features/auth/session';
+import { Chip } from '@/features/items/components/chip';
+import { ItemCard } from '@/features/items/components/item-card';
+import { PendingBanner } from '@/features/items/components/pending-banner';
+import { useHomeFilter } from '@/features/items/filter-store';
+import { STATUS_FILTERS, categoryChips, filterItems, pendingCount, resolveCategoryFilter } from '@/features/items/item-filters';
+import { useCategories, useItems } from '@/features/items/items-api';
+import { useTheme } from '@/hooks/use-theme';
+import { dismissDropped, useOfflineQueue } from '@/lib/offline-queue/sync';
+
+/** S-HOME 보관함 (CAT-03/04 필터, ITEM-02 배지, ITEM-04 배너, SHARE-07 업로드 대기 표시) */
+export default function HomeScreen() {
+  const theme = useTheme();
+  const userId = useSession((s) => s.session?.user.id);
+  const { items, isLoading, error, refetch } = useItems(userId);
+  const { data: categories = [] } = useCategories(userId);
+  const timeZone = useMyProfile(userId).data?.timezone;
+  const { category: savedCategory, status, setCategory, setStatus } = useHomeFilter();
+  const category = resolveCategoryFilter(savedCategory, categories);
+
+  const visible = useMemo(() => filterItems(items, { category, status }), [items, category, status]);
+  const chips = useMemo(() => categoryChips(items, categories, status), [items, categories, status]);
+  const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
+  const pending = pendingCount(items);
+  const waiting = useOfflineQueue((s) => s.ops.filter((o) => o.userId === userId).length);
+  const dropped = useOfflineQueue((s) => s.dropped.filter((o) => o.userId === userId).length);
+
+  return (
+    <ThemedView style={styles.container}>
+      <SafeAreaView edges={['top']} style={styles.inner}>
+        <View style={styles.header}>
+          <ThemedText type="subtitle">보관함</ThemedText>
+          <View style={styles.headerActions}>
+            <Link href="/items/new" style={styles.headerLink} accessibilityLabel="링크 추가">
+              <ThemedText type="linkPrimary">+ 링크 추가</ThemedText>
+            </Link>
+            <Link href="/settings" style={styles.headerLink} accessibilityLabel="설정">
+              <ThemedText type="link">설정</ThemedText>
+            </Link>
+          </View>
+        </View>
+
+        {waiting > 0 && (
+          <ThemedText type="small" themeColor="textSecondary" style={styles.notice}>
+            업로드 대기 {waiting}개 · 연결되면 자동으로 올라가요
+          </ThemedText>
+        )}
+        {dropped > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => userId && dismissDropped(userId)}
+            style={[styles.banner, styles.bannerError]}>
+            <ThemedText type="small">저장하지 못한 변경이 {dropped}건 있어요 (닫기)</ThemedText>
+          </Pressable>
+        )}
+        <PendingBanner count={pending} />
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsScroll}>
+          {chips.map((c) => (
+            <Chip
+              key={c.key}
+              label={`${c.label} ${c.count}`}
+              accessibilityLabel={`${c.label} ${c.count}개`}
+              selected={category === c.key}
+              onPress={() => setCategory(c.key)}
+            />
+          ))}
+        </ScrollView>
+        <View style={styles.statusRow} accessibilityRole="tablist">
+          {STATUS_FILTERS.map((s) => (
+            <Pressable
+              key={s.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: status === s.key }}
+              onPress={() => setStatus(s.key)}
+              style={[styles.statusTab, status === s.key && { borderBottomColor: theme.text }]}>
+              <ThemedText type={status === s.key ? 'smallBold' : 'small'} themeColor={status === s.key ? 'text' : 'textSecondary'}>
+                {s.label}
+              </ThemedText>
+            </Pressable>
+          ))}
+        </View>
+
+        {isLoading ? (
+          <ActivityIndicator style={styles.empty} />
+        ) : (
+          <FlatList
+            data={visible}
+            keyExtractor={(i) => i.id}
+            contentContainerStyle={styles.list}
+            renderItem={({ item }) => (
+              <ItemCard
+                item={item}
+                categoryName={item.category_id ? (categoryName.get(item.category_id) ?? null) : null}
+                timeZone={timeZone}
+              />
+            )}
+            ListEmptyComponent={
+              <View style={styles.empty}>
+                {error ? (
+                  <>
+                    <ThemedText themeColor="textSecondary">목록을 불러오지 못했어요</ThemedText>
+                    <Pressable accessibilityRole="button" onPress={() => refetch()} style={styles.headerLink}>
+                      <ThemedText type="linkPrimary">다시 시도</ThemedText>
+                    </Pressable>
+                  </>
+                ) : (
+                  <ThemedText themeColor="textSecondary">
+                    {items.length ? '조건에 맞는 항목이 없어요' : '저장한 게시물이 없어요. 링크를 붙여넣어 추가해 보세요'}
+                  </ThemedText>
+                )}
+              </View>
+            }
+          />
+        )}
+      </SafeAreaView>
+    </ThemedView>
+  );
 }
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  inner: { flex: 1, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.four, paddingTop: Spacing.three },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  headerLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.two },
+  notice: { paddingHorizontal: Spacing.four },
+  banner: { marginHorizontal: Spacing.four, marginTop: Spacing.two, padding: Spacing.three, borderRadius: 12 },
+  bannerError: { backgroundColor: 'rgba(229,72,77,0.15)' },
+  chipsScroll: { flexGrow: 0, marginTop: Spacing.three },
+  chips: { paddingHorizontal: Spacing.four, gap: Spacing.two },
+  statusRow: { flexDirection: 'row', paddingHorizontal: Spacing.four, marginTop: Spacing.two, gap: Spacing.three },
+  statusTab: { minHeight: 44, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  list: { padding: Spacing.four, gap: Spacing.two, paddingBottom: BottomTabInset + Spacing.four },
+  empty: { alignItems: 'center', paddingTop: Spacing.six, gap: Spacing.two },
+});

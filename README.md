@@ -27,8 +27,10 @@ docs/            PRD.md, web-mvp.md
 
 ```bash
 pnpm install
+cp supabase/.env.example supabase/.env         # 카카오·Google OAuth 키 (AUTH-01)
 pnpm db:start                                  # 출력된 API URL / anon key 확인
 cp apps/app/.env.example apps/app/.env         # 값 채우기
+pnpm db:types                                  # 스키마 변경 후 TS 타입 재생성
 pnpm dev                                       # 웹 개발 서버 (브라우저에서 열림)
 ```
 
