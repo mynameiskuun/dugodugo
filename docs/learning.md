@@ -87,6 +87,11 @@
 
 - 트리거로 서버 규칙을 강제: 예) 제목 유무로 `status`를 `pending/ready`로 갱신(`items_normalize_title`, `supabase/migrations/20261130000000_m1_schema_rls.sql`).
 - 키 종류: `publishable`(=anon, 브라우저에 노출돼도 됨, RLS가 막음) / `secret`(=service_role, **RLS 무시**, 서버·테스트 전용, 절대 앱에 넣지 않음).
+- **Edge Function** (`supabase/functions/<이름>/index.ts`, M4 `fetch_open_metadata`): Deno 런타임에서 도는 서버 코드 한 개 = `@RestController` 메서드 하나. `Deno.serve(req => Response)`가 진입점이고, 앱은 `supabase.functions.invoke('이름', { body })`로 `POST /functions/v1/<이름>`을 부른다(브라우저라 CORS `OPTIONS` 응답 필요).
+  - 인증: `verify_jwt`(config.toml)는 게이트웨이의 JWT 서명 검사다. **새 publishable key도 anon 역할로 통과**하므로 "로그인 사용자만"은 함수 안에서 `/auth/v1/user`로 다시 확인한다(Spring의 필터가 익명 토큰을 통과시킨 뒤 `@PreAuthorize("isAuthenticated()")`로 막는 것과 같음). 코드: `supabase/functions/fetch_open_metadata/index.ts`의 `isSignedInUser`.
+  - 테스트: Deno가 없어도 되게 핵심 로직은 웹 표준 API만 쓰는 `supabase/functions/_shared/open-metadata.ts`로 빼고, 네트워크(`fetch`)는 **인자로 주입**한다(생성자 주입 + Mockito와 같은 발상). 앱 Jest가 이 파일을 직접 import해 가짜 fetch로 "어느 주소에 요청했는지"를 단언한다.
+  - `guardedFetch`: 주입하는 fetch를 한 번 감싸 "나가는 요청마다 로그 + 금지 주소면 차단"을 붙인다. Spring의 `ClientHttpRequestInterceptor`(RestTemplate 인터셉터)와 같은 자리. 앱 쪽 채우기 루프도 같은 방식으로 `runBackfill(targets, deps)`에 요청·저장·시계를 주입해 테스트한다(`features/preview/backfill.ts`).
+  - 로컬: `supabase start`가 Edge Runtime 컨테이너를 띄운다. 새 함수는 스택 재시작 뒤에 보이고, 코드 수정이 안 보이면 `docker restart supabase_edge_runtime_moa`. 배포는 CI(`supabase functions deploy`).
 - 권한 기본값 함정: 새 Supabase 프로젝트는 테이블 자동 grant가 없다 → 새 테이블·함수는 **같은 마이그레이션에서 grant 명시** + `supabase/tests/008_table_grants.test.sql` 갱신(`20261201100000_explicit_table_grants.sql` 머리말 참고).
 
 ## 6. PWA·브라우저 API
@@ -99,6 +104,21 @@
 | Badging API | 앱 아이콘 숫자 배지 | `src/lib/app-badge.web.ts` (설치된 PWA·지원 브라우저만) |
 | Clipboard API | `navigator.clipboard.readText()` — 사용자 동작 안에서만, 브라우저가 확인을 띄울 수 있음 | `src/lib/clipboard.web.ts` |
 | CORS | 브라우저는 다른 출처 응답을 JS가 못 읽게 막는다 | 그래서 웹에선 단축 링크 해제·기기 미리보기가 안 된다(web-mvp 1장) |
+
+## 6-1. 네이티브 앱(Android·iOS) 빌드 — 웹과 무엇이 다른가
+
+> 2026-12-01 "네이티브 출시 수정 범위" 조사에서 정리. 아직 네이티브 빌드는 한 번도 해 보지 않았다.
+
+- **같은 TS 소스, 다른 번들.** Metro 번들러는 웹이면 `x.web.ts`를, Android·iOS면 `x.ts`(또는 `x.native.ts`, `x.android.ts`, `x.ios.ts`)를 고른다. Spring의 `@Profile("web")`과 비슷한데, 빈을 고르는 시점이 **런타임이 아니라 빌드 때**다. 지금 갈라 둔 파일은 8쌍이다: `app-tabs`, `oauth`, `use-color-scheme`, `app-badge`, `clipboard`, `kv-storage`, `offline-queue/storage`, `supabase/auth-storage`. 이 중 `app-badge.ts`·`clipboard.ts`는 네이티브 쪽이 아직 **빈 구현**이다.
+- **CNG(Continuous Native Generation) / `expo prebuild`**: `android/`·`ios/` 폴더를 저장소에 두지 않는다. `app.json`의 설정과 **config plugin**을 읽어 빌드할 때마다 네이티브 프로젝트를 새로 만든다. Gradle 빌드 스크립트를 직접 고치지 않고, "빌드 파일을 고치는 코드"(config plugin)를 쓰는 것과 같다. `AndroidManifest.xml`에 intent-filter를 넣거나 iOS 타깃(Share Extension)을 추가하는 일도 config plugin으로 한다.
+- **Expo 모듈(`modules/*`)**: 앱 안에 두는 Kotlin·Swift 코드와 그 TS 바인딩. JNI나 네이티브 라이브러리를 감싼 Java 클래스와 비슷하다. PRD 부록 A가 `share-ios`·`share-android`·`link-preview`·`ocr` 네 모듈을 계획한다. 웹에서는 CORS 때문에 못 하는 기기 미리보기(PREVIEW-02)와 기기 OCR(Vision·ML Kit)을 네이티브에서는 여기서 한다.
+- **Development build(`expo-dev-client`)**: 네이티브 코드를 포함한 "디버그 APK"에 JS를 개발 서버에서 받아 실행한다. Expo Go 앱으로는 커스텀 네이티브 코드를 돌릴 수 없으므로, 공유 수신처럼 네이티브 코드가 들어가는 기능은 dev build로만 확인할 수 있다. 명령은 `docs/build-commands.md` 4·5장에 있다.
+- **EAS Build/Submit**: Expo의 클라우드 CI. 프로필(`apps/app/eas.json`)마다 APK/AAB, 서명, 환경변수가 다르다. Jenkins 잡 + 서명 키 보관소에 해당한다. 웹의 `EXPO_PUBLIC_*` 값은 Vercel이 아니라 **EAS 환경변수**로 넣는다.
+- **딥링크 스킴 `moa://`**: 웹의 URL 라우팅을 앱 밖에서 여는 입구다. OAuth 복귀(`moa://auth/callback`, `features/auth/oauth.ts`)에 쓰고, Supabase Redirect URLs에 등록해야 한다. 앱이 없을 때 웹으로 떨어지는 `https` 링크(Android App Links / iOS Universal Links)는 도메인에 검증 파일(`assetlinks.json`, `apple-app-site-association`)을 올려야 한다.
+- **`npx expo run:ios`가 하는 일**: Gradle/Maven의 `bootRun`처럼 빌드부터 실행까지 한 번에 한다. ① prebuild로 `ios/` 생성 → ② `pod install`(CocoaPods = iOS의 Maven 의존성 관리자) → ③ Xcode Debug 빌드 → ④ 시뮬레이터에 설치 → ⑤ Metro(JS 개발 서버) 실행. 네이티브 쪽이 바뀌지 않았다면 이후에는 `pnpm start`로 JS만 다시 받는다(핫 리로드). 절차는 `docs/build-commands.md` 5장.
+- **시뮬레이터 vs 실기기 네트워크**: iOS 시뮬레이터는 Mac 위에서 도는 프로세스라 `127.0.0.1`이 Mac 자신이다 → 로컬 Supabase에 그대로 붙는다. 실물 iPhone에서 `127.0.0.1`은 폰 자신이라 Mac의 사설망 IP가 필요하다(`pnpm env:lan`). `EXPO_PUBLIC_*` 값은 번들할 때 코드에 박히므로, 바꾼 뒤에는 Metro 캐시를 지우고 다시 시작한다(`pnpm start -c`). Spring의 `@Value`가 컴파일 때 상수로 박히는 것과 비슷하다.
+- **딥링크로 화면 열기**: `moa://share?url=…`를 열면 expo-router가 `/share` 라우트로 연결한다. 웹의 URL과 같은 경로 체계라, OS 공유 시트를 붙이기 전에도 공유 흐름을 시뮬레이터에서 확인할 수 있다(`xcrun simctl openurl booted …`).
+- **공유 수신이 웹과 정반대인 점**: 웹은 브라우저가 `/share?url=…`로 **페이지를 열어 준다**(`share.tsx`가 쿼리를 읽음). Android는 `ACTION_SEND` Intent의 `EXTRA_TEXT`를 Activity가 받는다. iOS는 **별도 프로세스인 Share Extension**이 받는데, 본 앱을 직접 열 수 없고(RULE-08) 메모리 제한이 빡빡하다. 그래서 App Group(앱과 확장이 같이 쓰는 저장소·Keychain)에 저장해 두고 본 앱이 나중에 처리한다(SHARE-05·08, AUTH-03). `share-intake.ts`·`share-flow.ts`의 판단 로직은 순수 TS라 그대로 쓰고, **입력을 받는 경로만 플랫폼별로 바꾸면 된다**.
 
 ## 7. Vercel 배포
 
@@ -147,6 +167,26 @@ S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리),
 배지: _layout.tsx → badgeValue(로그인 상태, 조회 여부, pending 수) → navigator.setAppBadge
 ```
 
+### M4 링크 미리보기 (PREVIEW-01/03/05, RULE-01)
+
+```
+아이템 목록 변화(_layout.tsx useItemsSideEffects)
+  → pickMetadataTargets: 개방형 + og 없음 + 기다리는 중 아님, 최근순 5개      features/preview/open-metadata.ts
+  → requestOpenMetadata → functions.invoke('fetch_open_metadata')             features/preview/metadata-api.ts
+      Edge Function: 사용자 확인(401) → fetchOpenMetadata                     supabase/functions/fetch_open_metadata/index.ts
+        폐쇄형? → skipped(요청 없음) / 내부 주소? → skipped                    supabase/functions/_shared/open-metadata.ts
+        GET(redirect: manual) → 3xx면 Location으로, 단계마다 다시 검사
+        HTML을 </head>까지(≤2MB, 5초) → og:title·og:image·og:site_name
+  → 결과를 대기열 update(og_image_url, og_title_suggestion)                    features/preview/use-open-metadata.ts
+      + 기기에 "언제 다시 물을지" 기록 (7일 / 일시 실패 1시간)
+화면: Thumbnail → pickThumbnail(스크린샷 > 기기 미리보기 > og > 블록)          features/preview/thumbnail.ts
+        이미지 실패·10초 초과 → 플랫폼 블록                                    features/preview/components/thumbnail.tsx
+      S-INPUT 제목 칸: 안 건드렸고 비었으면 og 제목(60자) 제안                 features/items/components/item-form.tsx
+```
+
+- **"상태 복사 없이 늦게 온 값 반영"**: 제목 칸은 `titleEdit`(사용자가 친 값, 처음엔 `null`)만 상태로 두고, 화면 값은 `titleEdit ?? 저장된 제목 ?? 제안`으로 **계산**한다. 제안이 나중에 와도 effect로 state를 덮어쓸 필요가 없다(React 린트 `set-state-in-effect` 회피). Spring으로 치면 필드에 복사해 두지 않고 getter에서 우선순위대로 고르는 것.
+- **플랫폼별 이미지 컴포넌트**: `thumbnail-image.web.tsx`(브라우저 `<img referrerPolicy="no-referrer">`) / `thumbnail-image.tsx`(네이티브 expo-image). 6-1장의 `*.web.tsx` 분기와 같은 방식.
+
 ---
 
 ## 10. 추후 학습 필요
@@ -160,7 +200,9 @@ S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리),
 - [ ] Postgres RLS(`using` vs `with check`), `security definer` 함수의 위험 — Supabase "Row Level Security"
 
 **M4~M7에서 필요**
-- [ ] Supabase Edge Functions(Deno 런타임, 배포·시크릿) — M4 `fetch_open_metadata`
+- [ ] Supabase Edge Functions(Deno 런타임, 배포·시크릿) — M4 `fetch_open_metadata` 구현됨(5장). 남은 것: Deno 자체 도구(`deno test`·`deno check`), 함수 시크릿(`supabase secrets set`), 호출 횟수 제한(rate limit)
+- [ ] SSRF(서버 측 요청 위조)와 방어 — 사설 IP 차단, 리다이렉트 단계별 검사, DNS 리바인딩 한계 (`supabase/functions/_shared/open-metadata.ts`)
+- [ ] HTTP 리다이렉트(301·302·307·308)와 `fetch`의 `redirect: 'manual'`, 문자 인코딩(UTF-8·EUC-KR, `TextDecoder`)
 - [ ] Supabase Storage(비공개 버킷, 서명 URL, 정책) — M5 스크린샷
 - [ ] Web Worker + Tesseract.js(브라우저 OCR) — M5
 - [ ] `pg_trgm` 인덱스·`ILIKE` 성능, `EXPLAIN ANALYZE` — M6 검색
@@ -173,3 +215,16 @@ S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리),
 - [ ] Supabase 마이그레이션 운영(`db push`, 롤백 전략, 스테이징→운영), 백업
 - [ ] Sentry·PostHog 연동과 개인정보(RULE 준수 범위) — M9
 - [ ] Playwright E2E(오프라인·서비스 워커 포함) — M2·M3 테스트 공백
+
+**네이티브 출시 (② Android → ③ iOS)**
+- [ ] Expo CNG·`expo prebuild`·config plugin 작성법(AndroidManifest intent-filter, iOS 타깃 추가) — docs.expo.dev "Config plugins" (SDK 58)
+- [ ] Expo Modules API(Kotlin·Swift로 `modules/*` 작성) — 공유 수신·기기 미리보기·OCR
+- [ ] EAS Build·Submit·환경변수·앱 서명(Android keystore, iOS 인증서·프로비저닝) — `docs/build-commands.md` 3~6장
+- [ ] Android Intent(`ACTION_SEND`, `singleTask`, `finish()`)와 Activity 생명주기 — SHARE-02/06
+- [ ] iOS Share Extension·App Group·Keychain 공유와 확장 메모리 제한 — SHARE-01/05/08, AUTH-03
+- [ ] Sign in with Apple(Supabase `signInWithIdToken`) — iOS 심사 필수 조건
+- [ ] Expo Notifications(APNs·FCM 토큰, `push_tokens` 테이블)과 배지 — ITEM-05, REM-03
+- [ ] Xcode 기초(시뮬레이터 관리 `xcrun simctl`, 서명·Team 설정, 기기 개발자 모드)와 CocoaPods — Mac에서 `expo run:ios`가 실패할 때 원인 파악용
+- [ ] iOS ATS(App Transport Security, 평문 HTTP 차단)와 개발 중 예외 — 실기기에서 로컬 Supabase 접속
+- [ ] Maestro E2E(네이티브 흐름 자동화)
+- [ ] 스토어 심사·정책(개인정보 라벨, Data safety, 계정 삭제 필수, 사진 권한) — M9
