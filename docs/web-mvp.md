@@ -11,7 +11,7 @@
 | PRD | 원래 (네이티브) | 웹 MVP | 비고 |
 | --- | --- | --- | --- |
 | SHARE-01 (iOS Share Extension) | OS 공유 시트 → 확장 | **iPhone: 링크 복사 → 앱에서 붙여넣기.** iOS Safari는 PWA 공유 대상을 지원하지 않음 | iOS 사용자의 "공유 한 번" 경험은 웹에서 불가 |
-| SHARE-02 (Android 공유) | `ACTION_SEND` Activity | **PWA Web Share Target** (`manifest.share_target` → `/share`). 설치된 PWA에서만 동작 | 이미지 공유(POST multipart)는 서비스 워커 처리 필요 → M3에서 |
+| SHARE-02 (Android 공유) | `ACTION_SEND` Activity | **PWA Web Share Target** (`manifest.share_target` → `/share`). 설치된 PWA에서만 동작 | 텍스트·링크(GET)는 M3. **이미지 공유(POST multipart, 서비스 워커 처리)는 M5에서 SHOT과 함께** (2026-12-01 결정) |
 | SHARE-03/05/06 | 확장 폼, 로컬 알림, `finish()` 복귀 | `/share` 화면에서 바로 입력(S-INPUT). 원래 앱 복귀는 브라우저 동작에 맡김 | |
 | SHARE-07 오프라인 | expo-sqlite 대기열 | IndexedDB 대기열 (M2) | |
 | NORM-03 단축 링크 해제 | 기기 HTTP 요청 | **브라우저는 CORS로 리다이렉트 추적 불가** → 해제하지 않고 원본 저장, 정규화는 가능한 범위만. 개방형 단축 링크(`youtu.be`, `naver.me` 등)는 Edge Function에서 해제 허용, **폐쇄형(`vm.tiktok.com` 등)은 해제하지 않음**(RULE-01) | 오픈 이슈 W-1 |
@@ -43,6 +43,32 @@
 | 실패 처리 | 네트워크·인증·5xx는 재시도, 제약 위반 등은 버리고 홈에 "저장하지 못한 변경 N건" 표시. 오프라인 중 다른 기기에서 카테고리가 삭제됐으면 미분류로 저장 |
 | 계정 전환 | 대기열 작업마다 user_id를 두고 현재 로그인 사용자 것만 업로드·표시 |
 | 배포 | 루트 `vercel.json`: `/items/:id`, `/items/:id/edit` → 내보낸 `items/[id].html`, `items/[id]/edit.html` rewrite, `sw.js` no-cache, `_expo/static` 장기 캐시. 로컬에서 대체 파일로 직접 진입 시 하이드레이션 정상 확인, **Vercel rewrite 동작은 첫 Preview 배포에서 확인** (`docs/deploy-staging.md` 5장) |
+
+## 2-2. M3 구현 메모 (2026-12-01)
+
+| 항목 | 결정·구현 |
+| --- | --- |
+| SHARE-02/06 공유 수신 | `/share`가 GET `title`·`text`·`url`을 받아 URL은 `url` → `text` → `title` 순으로 첫 URL, 나머지 문구는 메모 초깃값(500자에서 자름). 받자마자 대기열에 제목 없는(pending) 아이템을 만들고 S-INPUT으로 `replace` — 기록을 남기지 않아 입력 후 뒤로가기로 원래 앱에 돌아간다. URL 없는 텍스트는 링크 없는 아이템 + 메모. 새로고침·이펙트 재실행으로 두 번 저장되지 않게 한 번만 처리 |
+| 로그아웃 상태 공유 (AUTH-03 웹 대응) | `/share`는 로그인 가드 밖에 둔다. 로그인 전·프로필 입력 전이면 받은 내용을 기기(`localStorage` `moa.pendingShare`)에 보관하고 "앱에서 로그인해 주세요" 표시. 로그인 후 보관함이 열리면 `/share`로 이어서 저장하고 보관본을 지운다 |
+| SHARE-09 중복 확인 | 공유 수신과 링크 붙여넣기(`/items/new`) 모두. 서버 조회(`items.url` = 정규화 URL, RLS로 내 것만) + 기기 목록(업로드 대기 포함, 삭제 대기 제외). 오프라인이면 기기 목록만. [기존 항목 열기]는 서버·기기 후보를 합쳐 가장 최근 항목. 공유 수신의 시트는 바깥을 눌러 닫히지 않는다(둘 중 하나 선택) |
+| S-INPUT | `/items/[id]/input?via=` share · gate · card. 부록 B 문구, 폐쇄형 안내. "정보 입력 필요" 카드는 상세 대신 S-INPUT으로 |
+| ITEM-03 게이트 | 보관함이 처음 열릴 때(서버 목록·대기열 준비 후) 세션당 한 번 판정, 최근 저장순, 진행 표시 "1/3". "나중에 하기" 상태는 메모리에만 둔다 → 웹은 **페이지를 새로 열 때 = 콜드 스타트**라 다시 표시. 공유를 실제로 저장한 세션(로그인 전 보관본 처리 포함)은 게이트를 띄우지 않는다 — 빈 `/share`나 공유 없는 로그인 안내는 해당 없음 |
+| ITEM-05 배지 | Badging API(`navigator.setAppBadge`), 서버 목록을 받은 뒤 pending 개수로 갱신, 0이면 지움, 로그아웃 시 지움. 네이티브는 빈 구현(`lib/app-badge.ts`) |
+| SHARE-05 로컬 입력 안내 알림 | 웹 해당 없음(iOS 공유 확장 전용). PRD도 알림을 못 보내면 게이트로 대체 |
+| iPhone 붙여넣기 | `/items/new` 링크 칸에 [붙여넣기] 버튼(`navigator.clipboard.readText`, 누를 때만 읽음, 거부·미지원이면 안내). CLIP-01 자동 감지·배너는 M5 |
+| 배포 | `vercel.json` rewrite `/items/:id/input`, `sw.js` 동적 경로 매핑 추가 |
+| 테스트 | 화면 연결 결정(공유 시작·중복 결과·보관함 진입·S-INPUT 나가기·배지 값·카드 이동)은 순수 함수로 분리해 단위 테스트(`share-flow`, `input-gate`, `pending-badge`, `item-href`). 라우트 컴포넌트 자체(한 번만 처리하는 ref, 실제 이동)는 자동 테스트 없음 → Playwright E2E(M2 공백과 함께) 또는 아래 체크리스트. 실제 앱이 보내는 title·text·url 형태는 실기기 확인 때 `__fixtures__`로 수집 예정 |
+| 테스트 공백 | 실기기 공유(Android Chrome PWA 설치 필요, HTTPS)는 스테이징 배포 후 수동 체크리스트로 확인 — 아래. 사진 앱 공유는 M5 |
+
+**M3 실기기 체크리스트 (스테이징, Android Chrome)**
+1. 스테이징 주소를 Chrome으로 열고 "앱 설치"(홈 화면에 추가) → 설치된 앱으로 로그인.
+2. Instagram·TikTok·YouTube·X에서 각각 게시물 공유 → 공유 시트에 "모아" 노출 → 선택 시 S-INPUT(폐쇄형은 안내 문구)이 바로 열림.
+3. 입력 없이 뒤로가기 → 원래 앱으로 복귀, 모아 보관함에 "정보 입력 필요"로 남음, 앱 아이콘 배지 숫자 증가.
+4. 같은 게시물 다시 공유 → "이미 저장한 게시물이에요" [그래도 저장] [기존 항목 열기].
+5. 모아를 완전히 닫고 다시 열기 → 게이트 S-INPUT "1/N", 완료 시 다음 항목, "나중에 하기" 후 보관함. 다시 닫고 열면 게이트 재표시.
+6. 로그아웃 후 공유 → "앱에서 로그인해 주세요" → 로그인 → 방금 공유한 링크가 S-INPUT으로 열림.
+7. 비행기 모드에서 공유 → S-INPUT 완료 → 연결 복구 후 업로드(중복 없음).
+8. iPhone Safari: 링크 복사 → `+ 링크 추가` → [붙여넣기] → 저장(같은 링크면 중복 안내).
 
 ## 3. 웹 MVP 오픈 이슈
 
