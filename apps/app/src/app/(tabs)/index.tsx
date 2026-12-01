@@ -11,10 +11,12 @@ import { useSession } from '@/features/auth/session';
 import { Chip } from '@/features/items/components/chip';
 import { ItemCard } from '@/features/items/components/item-card';
 import { PendingBanner } from '@/features/items/components/pending-banner';
+import { ResurfaceStrip } from '@/features/items/components/resurface-strip';
 import { useHomeFilter } from '@/features/items/filter-store';
 import { pendingIdsOf, planHomeEntry, useInputGate } from '@/features/items/input-gate';
 import { STATUS_FILTERS, categoryChips, filterItems, pendingCount, resolveCategoryFilter } from '@/features/items/item-filters';
 import { useCategories, useItems } from '@/features/items/items-api';
+import { resurfaceItems, showResurface } from '@/features/items/resurface';
 import { ClipBanner } from '@/features/clipboard/components/clip-banner';
 import { MergeBanner } from '@/features/merge/components/merge-banner';
 import { useMergeSuggestion } from '@/features/merge/use-merge-suggestion';
@@ -39,6 +41,9 @@ export default function HomeScreen() {
   const chips = useMemo(() => categoryChips(items, categories, status), [items, categories, status]);
   const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
   const pending = pendingCount(items);
+  // RESURF-01: 화면을 연 시각 기준 (21일 계산이 렌더마다 바뀌지 않게)
+  const [now] = useState(() => new Date());
+  const resurface = useMemo(() => (showResurface(category, status) ? resurfaceItems(items, now) : []), [items, category, status, now]);
   const waiting = useOfflineQueue((s) => s.ops.filter((o) => o.userId === userId).length);
   const dropped = useOfflineQueue((s) => s.dropped.filter((o) => o.userId === userId).length);
   const queueReady = useOfflineQueue((s) => s.hydrated);
@@ -135,6 +140,7 @@ export default function HomeScreen() {
             ) : null}
           </View>
           <PendingBanner count={pending} />
+          <ResurfaceStrip items={resurface} now={now} />
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsScroll}>
             {chips.map((c) => (

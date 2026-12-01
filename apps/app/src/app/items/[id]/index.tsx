@@ -1,4 +1,5 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -11,14 +12,16 @@ import { formatDate } from '@/features/items/format-date';
 import { doneLabel } from '@/features/items/item-rules';
 import { deleteItem, toggleItemDone, updateItem, useCategories, useItem } from '@/features/items/items-api';
 import { platformLabel } from '@/features/items/platform-label';
+import { markItemViewed, useMarkViewedOnOpen } from '@/features/items/resurface';
 import { Thumbnail } from '@/features/preview/components/thumbnail';
 import { LinkConnect } from '@/features/clipboard/components/link-connect';
 import { parseShareNote, SHARE_NOTE_TEXT } from '@/features/share/share-images';
 import { ItemShots } from '@/features/shots/components/item-shots';
 import { firstShots, useShots, useShotUris } from '@/features/shots/shots-api';
 import { useTheme } from '@/hooks/use-theme';
+import { supabase } from '@/lib/supabase/client';
 
-/** S-DETAIL: 상세, RECORD-01 완료 토글, ITEM-07 삭제(확인 시트), ITEM-08 원본 열기(웹: 새 탭) */
+/** S-DETAIL: 상세, RESURF-02 본 시각 기록, RECORD-01 완료 토글, ITEM-07 삭제(확인 시트), ITEM-08 원본 열기(웹: 새 탭) */
 export default function ItemDetailScreen() {
   const theme = useTheme();
   const { id, note: noteParam } = useLocalSearchParams<{ id: string; note?: string }>();
@@ -29,6 +32,9 @@ export default function ItemDetailScreen() {
   const firstShotUri = useShotUris(first ? [first] : [])[first?.id ?? ''];
   const { data: categories = [] } = useCategories(userId);
   const timeZone = useMyProfile(userId).data?.timezone;
+  // RESURF-02: 상세를 열면 본 시각 기록 → "다시 볼 때가 됐어요"에서 빠진다 (항목마다 화면을 열 때 한 번)
+  const qc = useQueryClient();
+  useMarkViewedOnOpen(userId, id, !!item, (uid, itemId) => markItemViewed(supabase, qc, uid, itemId, new Date()));
 
   if (!item || !userId) {
     return (
