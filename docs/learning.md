@@ -187,6 +187,30 @@ S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리),
 - **"상태 복사 없이 늦게 온 값 반영"**: 제목 칸은 `titleEdit`(사용자가 친 값, 처음엔 `null`)만 상태로 두고, 화면 값은 `titleEdit ?? 저장된 제목 ?? 제안`으로 **계산**한다. 제안이 나중에 와도 effect로 state를 덮어쓸 필요가 없다(React 린트 `set-state-in-effect` 회피). Spring으로 치면 필드에 복사해 두지 않고 getter에서 우선순위대로 고르는 것.
 - **플랫폼별 이미지 컴포넌트**: `thumbnail-image.web.tsx`(브라우저 `<img referrerPolicy="no-referrer">`) / `thumbnail-image.tsx`(네이티브 expo-image). 6-1장의 `*.web.tsx` 분기와 같은 방식.
 
+### M5-1 스크린샷 (SHOT-01~06, ITEM-07)
+
+```
+[+ 추가] → <input type=file> (shot-picker.web.tsx)
+  → prepareShot: canvas로 긴 변 1600px·JPEG 80%                         features/shots/image-prepare.web.ts
+  → IndexedDB(moa-shot-blobs)에 shotId로 보관 + OCR 작업 등록            features/shots/shot-blobs.web.ts, shots-api.ts
+  → 대기열 shot_add (화면에 바로 "대기"로 보임)                          lib/offline-queue/queue.ts
+  → [연결되면] sendOp: Storage 업로드 → item_shots 행                    features/items/item-remote.ts
+       DB 트리거: 10장·경로 검사 / items.ocr_text 합본 재계산            supabase/migrations/20261202000000_m5_shots.sql
+  → [따로] OCR 작업: Tesseract.js 웹 워커 → shot_ocr (업로드 전이면 shot_add에 합침)   features/shots/ocr-jobs.ts, ocr.web.ts
+  → 업로드·OCR 끝난 장의 기기 이미지 삭제
+표시: item_shots → createSignedUrls(1시간) → <Image>                     useShotUris
+삭제: × → 5초 숨김(실행 취소) → shot_delete → Storage 파일 → 행           use-undoable-delete.ts
+아이템 삭제: Storage 폴더 나열 → 전부 삭제 → items 행 삭제(행 cascade)
+```
+
+- **Supabase Storage ≈ S3 + 버킷 정책**: 파일 경로의 첫 폴더가 `auth.uid()`일 때만 읽기·쓰기를 허용하는 정책이 `storage.objects`에 걸려 있다(RLS와 같은 방식). 비공개 버킷이라 `getPublicUrl`로는 못 보고, **서명 URL**(만료 있는 임시 주소, S3 presigned URL과 같음)로만 본다. SQL로 `storage.objects`를 지우는 것은 막혀 있어 파일 삭제는 반드시 Storage API로(006 테스트).
+- **DB 트리거로 파생값 유지**: `items.ocr_text`는 장별 글자의 합본이라, 앱이 계산해 저장하면 기기·시점마다 어긋날 수 있다. 장이 바뀔 때마다 DB 트리거가 다시 계산한다 — JPA `@PostPersist`로 하던 일을 DB가 트랜잭션 안에서 보장하는 셈. 트리거 함수는 호출한 사용자 권한(security invoker)으로 돌아 RLS가 그대로 적용된다. 주의: 트리거 **안에서 부르는 다른 함수**는 호출자에게 EXECUTE 권한이 필요하다(그래서 계산을 트리거 함수 안에 넣음).
+- **IndexedDB에 Blob 저장**: localStorage는 문자열·5MB 한도라 이미지에 못 쓴다. IndexedDB는 Blob을 그대로 넣을 수 있는 브라우저 내장 키-값 DB(비동기). 업로드 전 이미지를 여기 두고 대기열에는 id만 담는다 — 메시지 큐에 큰 페이로드 대신 S3 키를 넣는 것과 같은 패턴.
+- **Web Worker + WebAssembly**: Tesseract는 C++ OCR 엔진을 wasm으로 컴파일한 것. 무거운 계산을 메인 스레드에서 하면 화면이 멈추므로 별도 스레드(Web Worker, Java의 별도 스레드풀)에서 돈다. `await import('tesseract.js')`(동적 import)로 **첫 사용 때만** 코드를 받는다 — 번들 코드 분할.
+- **canvas 리사이즈**: `createImageBitmap`(디코드, EXIF 회전 반영) → `<canvas>`에 줄여 그리기 → `toBlob('image/jpeg', 0.8)`. 서버로 원본을 보내지 않고 기기에서 줄인다.
+- **비동기 초기화 순서 함정**(리뷰에서 찾은 데이터 유실 결함): 앱 시작 직후 대기열은 IndexedDB에서 **아직 불러오는 중**이라 메모리에서는 비어 보인다. 이때 "대기열에 없는 이미지는 지운다"를 돌리면 업로드 전 이미지를 전부 지운다. 그래서 정리는 `queueReady()`(불러오기 완료 Promise)를 기다리고, 이미지 목록을 먼저 읽은 뒤 대기열을 나중에 읽는다(`features/shots/blob-cleanup.ts`). Spring으로 치면 `@PostConstruct`가 끝나기 전 빈을 쓰는 문제와 비슷하다 — "준비됐다" 신호를 명시적으로 기다려야 한다.
+- **같은 이름 파일의 플랫폼 분기 함정**: `image-prepare.web.ts`가 `./image-prepare`를 import하면 웹에서는 **자기 자신**으로 해석된다(Metro가 `.web.ts`를 먼저 고름). 공통 로직은 다른 이름(`resize.ts`)으로 뺀다.
+
 ---
 
 ## 10. 추후 학습 필요
@@ -203,8 +227,10 @@ S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리),
 - [ ] Supabase Edge Functions(Deno 런타임, 배포·시크릿) — M4 `fetch_open_metadata` 구현됨(5장). 남은 것: Deno 자체 도구(`deno test`·`deno check`), 함수 시크릿(`supabase secrets set`), 호출 횟수 제한(rate limit)
 - [ ] SSRF(서버 측 요청 위조)와 방어 — 사설 IP 차단, 리다이렉트 단계별 검사, DNS 리바인딩 한계 (`supabase/functions/_shared/open-metadata.ts`)
 - [ ] HTTP 리다이렉트(301·302·307·308)와 `fetch`의 `redirect: 'manual'`, 문자 인코딩(UTF-8·EUC-KR, `TextDecoder`)
-- [ ] Supabase Storage(비공개 버킷, 서명 URL, 정책) — M5 스크린샷
-- [ ] Web Worker + Tesseract.js(브라우저 OCR) — M5
+- [ ] Supabase Storage(비공개 버킷, 서명 URL, 정책) — M5-1 구현됨(9장 M5-1). 남은 것: 이미지 변환(Storage image transformation, 유료 플랜)·CDN 캐시와 서명 URL의 관계, 사용량·비용 모니터링
+- [ ] Web Worker + Tesseract.js(브라우저 OCR) — M5-1 구현됨. 남은 것: 정확도 개선(전처리: 흑백·대비), 모바일 메모리·속도 측정, Worker 메시지 직렬화 비용
+- [ ] IndexedDB(트랜잭션·버전 업그레이드·저장 한도와 브라우저의 데이터 삭제 정책) — 오프라인 대기열·스크린샷 보관
+- [ ] PostgreSQL 트리거·`for update` 행 잠금·동시성(경합 시 10장 제한) — `20261202000000_m5_shots.sql`
 - [ ] `pg_trgm` 인덱스·`ILIKE` 성능, `EXPLAIN ANALYZE` — M6 검색
 - [ ] Supabase Realtime(Postgres 변경 구독) — M7 공유 노트
 
