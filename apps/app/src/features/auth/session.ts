@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { create } from 'zustand';
 
 import { supabase } from '@/lib/supabase/client';
+import { removePushSubscription } from '@/lib/web-push';
 
 type SessionState = { session: Session | null; ready: boolean };
 
@@ -19,6 +20,9 @@ export function startSessionListener(): () => void {
 }
 
 export async function signOut(): Promise<void> {
+  // M8: 이 브라우저의 푸시 구독을 먼저 지운다 (로그인 상태여야 RLS로 지울 수 있다). 실패해도 로그아웃은 한다
+  const userId = useSession.getState().session?.user.id;
+  if (userId) await removePushSubscription(supabase, userId);
   const { error } = await supabase.auth.signOut();
   if (error) throw error;
 }

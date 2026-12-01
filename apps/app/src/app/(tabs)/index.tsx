@@ -20,6 +20,9 @@ import { resurfaceItems, showResurface } from '@/features/items/resurface';
 import { ClipBanner } from '@/features/clipboard/components/clip-banner';
 import { MergeBanner } from '@/features/merge/components/merge-banner';
 import { useMergeSuggestion } from '@/features/merge/use-merge-suggestion';
+import { UpcomingStrip } from '@/features/reminders/components/upcoming-strip';
+import { homeUpcoming } from '@/features/reminders/reminder-rules';
+import { useReminders } from '@/features/reminders/reminders-api';
 import { clearStashedInvite, readStashedInvite } from '@/features/notes/pending-invite';
 import { readStashedShare } from '@/features/share/pending-share';
 import { useShotPicker } from '@/features/shots/components/shot-picker';
@@ -28,7 +31,7 @@ import { createShotItem, firstShots, useShots, useShotUris } from '@/features/sh
 import { useTheme } from '@/hooks/use-theme';
 import { dismissDropped, useOfflineQueue } from '@/lib/offline-queue/sync';
 
-/** S-HOME 보관함 — 헤더는 서비스 이름 MOA (CAT-03/04 필터, ITEM-02 배지, ITEM-04 배너, SHARE-07 업로드 대기 표시) */
+/** S-HOME 보관함 — 헤더는 서비스 이름 MOA (RESURF-03 다가오는 알림, CAT-03/04 필터, ITEM-02 배지, ITEM-04 배너, SHARE-07 업로드 대기 표시) */
 export default function HomeScreen() {
   const theme = useTheme();
   const userId = useSession((s) => s.session?.user.id);
@@ -45,6 +48,13 @@ export default function HomeScreen() {
   // RESURF-01: 화면을 연 시각 기준 (21일 계산이 렌더마다 바뀌지 않게)
   const [now] = useState(() => new Date());
   const resurface = useMemo(() => (showResurface(category, status) ? resurfaceItems(items, now) : []), [items, category, status, now]);
+  // RESURF-03 다가오는 알림 (14일 이내 최대 2개) — "다시 볼 때가 됐어요"와 같은 조건(필터 없음)에서만
+  const reminders = useReminders(userId);
+  const upcoming = useMemo(
+    () => (showResurface(category, status) ? homeUpcoming(reminders.data ?? [], now) : []),
+    [reminders.data, category, status, now],
+  );
+  const titleOf = useMemo(() => new Map(items.map((i) => [i.id, i.title])), [items]);
   const waiting = useOfflineQueue((s) => s.ops.filter((o) => o.userId === userId).length);
   const dropped = useOfflineQueue((s) => s.dropped.filter((o) => o.userId === userId).length);
   const queueReady = useOfflineQueue((s) => s.hydrated);
@@ -147,6 +157,7 @@ export default function HomeScreen() {
             }}
           />
           <ResurfaceStrip items={resurface} now={now} />
+          <UpcomingStrip reminders={upcoming} titleOf={titleOf} timeZone={timeZone} />
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsScroll}>
             {chips.map((c) => (

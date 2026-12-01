@@ -63,3 +63,28 @@ describe('check-web-env — 로컬·CI 빌드 (VERCEL 없음)', () => {
     expect(run({ EXPO_PUBLIC_SUPABASE_ANON_KEY: 'sb_secret_abc' }).code).toBe(1);
   });
 });
+
+describe('check-web-env — M8 VAPID 공개키', () => {
+  const vercel = { VERCEL: '1', EXPO_PUBLIC_SUPABASE_URL: STAGING, EXPO_PUBLIC_SUPABASE_ANON_KEY: PUBLISHABLE };
+  const pub = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 7)]).toString('base64url');
+
+  it('공개키(65바이트, 0x04로 시작) → 통과', () => {
+    expect(run({ ...vercel, EXPO_PUBLIC_VAPID_PUBLIC_KEY: pub }).code).toBe(0);
+  });
+
+  it('비밀키(32바이트)를 넣으면 실패 — 웹 번들에 공개되므로', () => {
+    const r = run({ ...vercel, EXPO_PUBLIC_VAPID_PUBLIC_KEY: Buffer.alloc(32, 9).toString('base64url') });
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('비밀키');
+  });
+
+  it('형식이 아니면 실패 (로컬 빌드에서도)', () => {
+    expect(run({ EXPO_PUBLIC_VAPID_PUBLIC_KEY: 'not+base64url/=' }).code).toBe(1);
+  });
+
+  it('Vercel에서 없으면 경고만 하고 빌드는 통과', () => {
+    const r = run(vercel);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('EXPO_PUBLIC_VAPID_PUBLIC_KEY 가 없습니다');
+  });
+});

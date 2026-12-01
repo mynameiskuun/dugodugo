@@ -5,7 +5,7 @@
 // - SHARE-02(M5-2): 설치된 PWA의 공유는 POST multipart로 /share에 온다(매니페스트 share_target).
 //   이미지를 기기 보관함(IndexedDB moa-share-inbox)에 넣고 GET /share?title&text&url&files=<id>로 넘긴다.
 //   이미지는 서버로 보내지 않는다 — 앱이 리사이즈·업로드한다(SHOT-03).
-// - 웹 푸시(REM)는 M8에서 push / notificationclick 핸들러 추가
+// - REM-03·05, NOTE-10(M8): 서버(dispatch_notifications)가 보낸 웹 푸시를 알림으로 띄우고, 탭하면 해당 화면(/items/[id]·/notes/[id])을 연다
 // 빌드 후 scripts/sw-precache.mjs가 아래 버전을 바꾸고 sw-precache.json(미리 받을 파일 목록)을 만든다.
 const VERSION = 'dev';
 const PRECACHE = `moa-precache-${VERSION}`;
@@ -164,4 +164,55 @@ self.addEventListener('fetch', (event) => {
       })(),
     );
   }
+});
+
+// ─── M8 웹 푸시 (REM-03·05, NOTE-10) ─────────────────────────────
+// 내용은 서버가 구독 키로 암호화해 보내고 브라우저가 풀어 준다 (event.data). {title, body, url, tag}
+
+/** 탭하면 열 경로: 우리 앱 안 경로(/로 시작, //·\ 아님)만. 이상하면 첫 화면 — 알림으로 다른 사이트를 열지 않게 */
+function pushTargetPath(url) {
+  if (typeof url !== 'string' || !/^\/(?![/\\])/.test(url)) return '/';
+  try {
+    const u = new URL(url, self.location.origin);
+    return u.origin === self.location.origin ? u.pathname + u.search : '/';
+  } catch {
+    return '/';
+  }
+}
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  const title = typeof data.title === 'string' && data.title ? data.title : '모아';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: typeof data.body === 'string' ? data.body : '',
+      tag: typeof data.tag === 'string' ? data.tag : undefined,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      data: { url: pushTargetPath(data.url) },
+    }),
+  );
+});
+
+// REM-05: 앱이 열려 있으면 그 창을 앞으로 가져와 옮기고, 닫혀 있으면 새로 연다
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(pushTargetPath(event.notification.data && event.notification.data.url), self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const mine = windows.find((c) => new URL(c.url).origin === self.location.origin);
+      if (mine) {
+        const focused = await mine.focus();
+        if ('navigate' in (focused || mine)) return (focused || mine).navigate(target);
+        return undefined;
+      }
+      return self.clients.openWindow(target);
+    })(),
+  );
 });
