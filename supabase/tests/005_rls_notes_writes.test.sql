@@ -48,7 +48,7 @@ set local request.jwt.claims to '{"sub":"bbbbbbbb-0000-0000-0000-000000000002","
 select is((select count(*) from public.notes), 1::bigint, 'NOTE-03 보기: 멤버는 자기 노트만 (다른 노트는 안 보임)');
 select is((select count(*) from public.note_items), 3::bigint, 'NOTE-03 보기: 멤버는 항목 조회');
 select is((select count(*) from public.note_members), 3::bigint, 'NOTE-09 보기: 멤버는 멤버 목록 조회 (소유자 포함 3명)');
-select is((select count(*) from public.note_activities), 1::bigint, 'NOTE-08 보기: 멤버는 활동 조회 (created 1건)');
+select is((select count(*) from public.note_activities), 7::bigint, 'NOTE-08 보기: 멤버는 활동 조회 (생성 1 + 참여 2 + 항목 추가 3 + 좋아요 1 — M7 활동 트리거)');
 select is((select count(*) from public.note_item_likes), 1::bigint, 'NOTE-06 보기: 멤버는 좋아요 조회');
 -- 댓글
 select lives_ok(
