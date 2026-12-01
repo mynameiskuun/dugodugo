@@ -75,6 +75,9 @@ function AuthGatedStack() {
         <Stack.Screen name="items/[id]/index" options={{ headerShown: true, title: '상세' }} />
         <Stack.Screen name="items/[id]/edit" options={{ headerShown: true, title: '정보 수정' }} />
         <Stack.Screen name="items/[id]/input" options={{ headerShown: true, title: '정보 입력' }} />
+        <Stack.Screen name="notes/[id]/index" options={{ headerShown: true, title: '공유 노트' }} />
+        <Stack.Screen name="notes/[id]/members" options={{ headerShown: true, title: '멤버·초대·설정' }} />
+        <Stack.Screen name="notes/[id]/items/[itemId]" options={{ headerShown: true, title: '항목' }} />
       </Stack.Protected>
       <Stack.Protected guard={route === 'onboarding'}>
         <Stack.Screen name="onboarding/profile" />
@@ -85,6 +88,8 @@ function AuthGatedStack() {
       {/* 공유 수신은 로그아웃 상태에서도 열려야 받은 내용을 보관할 수 있다 (AUTH-03 웹 대응). 화면 안에서 상태별로 처리.
           로그인 상태가 바뀔 때 이동 대상(첫 화면)이 되지 않게 맨 뒤에 둔다 */}
       <Stack.Screen name="share" />
+      {/* NOTE-02 초대 링크도 로그아웃 상태에서 열린다 — 화면 안에서 보관 후 로그인으로 */}
+      <Stack.Screen name="invite/[token]" />
     </Stack>
   );
 }
