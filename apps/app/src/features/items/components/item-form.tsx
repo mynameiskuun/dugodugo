@@ -32,10 +32,12 @@ type Props = {
   header?: ReactNode;
   /** 저장 버튼 아래 (S-INPUT "나중에 하기") */
   footer?: ReactNode;
+  /** 링크 칸 바로 아래 (링크 추가 화면의 스크린샷 칸) */
+  attachments?: ReactNode;
 };
 
 /** ITEM-01 입력 폼: 제목(1~60자, 비우면 pending), 카테고리(선택 1개), 메모(0~500자). 새 항목은 링크 붙여넣기 포함 */
-export function ItemForm({ withLink, initial, titleSuggestion, categories, submitLabel, onSubmit, header, footer }: Props) {
+export function ItemForm({ withLink, initial, titleSuggestion, categories, submitLabel, onSubmit, header, footer, attachments }: Props) {
   const theme = useTheme();
   const [linkText, setLinkText] = useState('');
   // null = 아직 안 건드림 → 저장된 제목, 없으면 제안을 보여 준다. 제안이 나중에 도착해도 칸에 반영된다 (상태 복사 없음)
@@ -99,6 +101,7 @@ export function ItemForm({ withLink, initial, titleSuggestion, categories, submi
           ) : null}
         </View>
       )}
+      {attachments}
 
       <View style={styles.field}>
         <View style={styles.labelRow}>
