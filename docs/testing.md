@@ -80,6 +80,7 @@
 | 단위·컴포넌트 (Jest) | `apps/app/src/**/__tests__/*.test.ts(x)` | `pnpm test` |
 | DB·RLS (pgTAP) | `supabase/tests/*.test.sql` | `pnpm db:test` (Docker 필요) |
 | 통합 (Jest + 실제 로컬 Supabase API·RLS) | `apps/app/src/**/__integration__/*.int.test.ts` | `pnpm test:integration` (`pnpm db:start` 필요, `pnpm test`·Stop 훅·CI에는 미포함) |
+| 성능 (Jest + 실제 로컬 Supabase, 대량 데이터) | `apps/app/src/**/__perf__/*.perf.test.ts` | `pnpm test:perf` (`pnpm db:start` 필요, 한 번에 하나씩). 통합 테스트와 동시에 돌리면 서로 부하를 줘 시간 초과·측정값 왜곡이 생겨 분리했다 |
 | E2E (Playwright 검토) | `e2e/` | 추후 추가 |
 
 ---

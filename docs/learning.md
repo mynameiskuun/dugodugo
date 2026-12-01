@@ -258,6 +258,28 @@ S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리),
 - **렌더 시점 값 vs ref (연타 방지)**: React 상태(`busy`)는 다음 렌더에서야 바뀐다. 버튼을 두 번 빠르게 누르면 두 번 다 옛 값(false)을 본다. `useRef`는 즉시 바뀌는 변수라 "실행 중" 표시로 쓴다 — Java로 치면 화면 상태는 다음 프레임에 반영되는 값, ref는 `AtomicBoolean` 같은 즉시 플래그.
 - **오류 코드 → 문구**: PostgREST는 Postgres 오류 코드를 그대로 돌려준다(`23505` unique 위반, `23514` check 위반, 함수가 `raise exception 'CATEGORY_LIMIT…'`으로 던진 메시지). `categoryErrorOf`가 이것을 화면 문구 종류로 바꾼다 — Spring의 `@ControllerAdvice`가 `DataIntegrityViolationException`을 사용자 메시지로 바꾸는 것과 같은 자리.
 
+### M6 검색 · 다시 볼 때가 됐어요 (SEARCH-01~04, RESURF-01·02)
+
+```
+[검색] 입력 → 250ms 멈추면(useDebouncedValue) → useInfiniteQuery                hooks/use-debounced-value.ts, features/search/search-api.ts
+  → supabase.rpc('search', {q, category_id, has_reminder, done_only, limit, offset})   features/search/search-request.ts
+  → PostgREST POST /rest/v1/rpc/search → SQL 함수 public.search (security invoker = 호출자 RLS)
+       params(검색어 이스케이프·사용자) → item_hits ∪ note_hits ∪ note_item_hits → 우선순위·최근순 정렬 → limit/offset
+  → 결과 카드 "메모에서 일치" / "공유 노트 · 제주 3박 4일 · 댓글에서 일치"          features/search/components/search-view.tsx
+[다시 보기] 홈: resurfaceItems(21일·미완료·제목 있음, 오래된 순 3개)               features/items/resurface.ts
+  상세 열림 → markItemViewed: 진행 중 목록 읽기 취소 → 캐시 먼저 갱신 → PATCH → 다시 반영
+```
+
+- **RPC = 엔드포인트가 된 SQL 함수**: `create function public.search(...)`를 만들면 PostgREST가 `POST /rest/v1/rpc/search`로 자동 노출한다. Spring이라면 Controller·Service·Repository를 SQL 함수 하나로 합친 셈. 여러 테이블을 `union all`로 합치고 정렬·쪽 나누기까지 DB 안에서 끝내 왕복 1번으로 끝난다.
+- **`security invoker` vs `definer`**: invoker는 호출한 사용자 권한으로 돌아 RLS가 그대로 적용된다 — "내 아이템·멤버인 노트만"을 함수가 따로 검사하지 않아도 DB가 보장한다(JPA 쿼리마다 사용자 조건이 자동으로 붙는 Hibernate Filter와 비슷). 그래도 `user_id = auth.uid()` 조건을 직접 걸어 두면 인덱스로 범위를 좁혀 빨라진다.
+- **SQL 함수의 이름 충돌**: 함수 인자 `category_id`와 컬럼 `items.category_id`가 같은 이름이면 SQL 함수에서는 **컬럼이 이긴다**. 그래서 인자는 `search.category_id`처럼 함수 이름으로 한정한다. `limit`·`offset`은 예약어라 `"limit"`처럼 따옴표가 필요하다.
+- **LIKE 이스케이프**: 사용자가 `%`를 검색하면 와일드카드가 아니라 글자 `%`를 찾아야 한다 → `\%`로 바꾼다(JPA `LIKE ... ESCAPE`와 같은 문제).
+- **pg_trgm 인덱스와 한국어**: trigram(3글자 조각) 인덱스는 3글자보다 짧은 검색어에는 쓰이지 않는다. 대신 "내 것"으로 먼저 좁히면(사용자 인덱스) 5,000개를 훑어도 수십 ms라 충분했다 — 측정으로 결정(`pnpm test:perf`).
+- **디바운스**: 입력이 250ms 멈춘 뒤에만 값을 넘긴다(`setTimeout`을 매 입력마다 다시 거는 것). 타이핑마다 서버를 부르지 않는다 — Spring 쪽에서 요청을 묶는 rate limit과 비슷한 목적을 클라이언트에서.
+- **무한 스크롤 = offset 쪽 나누기**: `useInfiniteQuery`가 쪽 목록을 들고, 끝에 닿으면 `offset = 받은 쪽 수 × 30`으로 다음 쪽을 부른다(Spring Data `Pageable`의 page·size). 정렬에 `id`까지 넣어 같은 시각의 행도 쪽마다 순서가 바뀌지 않게 했다.
+- **낙관적 갱신의 경합**: 화면 캐시를 먼저 바꾸고(PATCH 전) 서버에 보내는 방식은 빠르지만, 그 사이 끝난 "옛 목록 읽기"가 캐시를 되돌릴 수 있다. React Query 권장 순서: `cancelQueries`(진행 중 읽기 취소) → `setQueryData` → 요청 → **끝나면 `invalidateQueries`로 다시 읽기**. 마지막 단계가 빠지면, 취소한 읽기가 다른 목적(예: 업로드 직후 새 항목 반영)이었을 때 그 내용까지 버려진다(리뷰에서 지적). Spring으로 치면 캐시 무효화(`@CacheEvict`)를 쓰기 뒤에 두는 것. 브라우저 확인에서만 드러났고, 통합 테스트로 고정했다(수정을 빼면 실패).
+- **성능 테스트를 따로 돌리는 이유**: 대량 데이터를 넣는 테스트가 다른 통합 테스트와 동시에 돌면 DB 부하로 서로 시간 초과가 나고 측정값도 왜곡된다 → `__perf__` + `maxWorkers: 1` 별도 설정.
+
 ---
 
 ## 10. 추후 학습 필요
@@ -283,7 +305,8 @@ S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리),
 - [ ] Supabase Auth 관리 API와 DB 역할(`supabase_auth_admin`·`authenticated`·`service_role`) — 계정 삭제(AUTH-04) 전에
 - [ ] PostgreSQL 트리거·`for update` 행 잠금·동시성(경합 시 10장 제한) — `20261202000000_m5_shots.sql`
 - [ ] Postgres advisory lock(`pg_advisory_xact_lock`)과 행 잠금의 차이, 키 설계(해시 충돌) — `20261203000000_cat02_category_manage.sql` 30개 제한
-- [ ] `pg_trgm` 인덱스·`ILIKE` 성능, `EXPLAIN ANALYZE` — M6 검색
+- [ ] `pg_trgm` 인덱스·`ILIKE` 성능, `EXPLAIN ANALYZE` — M6 검색 구현됨(`20261204000000_m6_search.sql`, 5,000개 75ms). 남은 것: `EXPLAIN (ANALYZE, BUFFERS)`로 실행 계획 읽기, 사용자당 수만 개일 때 trigram·`pg_bigm` 비교
+- [ ] React Query 낙관적 갱신·`cancelQueries`·`useInfiniteQuery` — tanstack.com/query "Optimistic Updates", "Infinite Queries"
 - [ ] Supabase Realtime(Postgres 변경 구독) — M7 공유 노트
 
 **운영**
