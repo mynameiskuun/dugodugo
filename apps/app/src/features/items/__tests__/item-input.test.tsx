@@ -166,6 +166,17 @@ describe('PREVIEW-01 제목 초깃값 제안 (개방형 og 제목은 입력 칸�
   });
 });
 
+describe('PRD 12장 공유 결과 안내', () => {
+  it('"10장까지 저장돼요" 안내가 S-INPUT에 보인다', async () => {
+    await renderInput({ notice: '10장까지 저장돼요' });
+    expect(screen.getByRole('alert')).toHaveTextContent('10장까지 저장돼요');
+  });
+  it('안내가 없으면 보이지 않는다', async () => {
+    await renderInput({ notice: null });
+    expect(screen.queryByText('10장까지 저장돼요')).toBeNull();
+  });
+});
+
 describe('SHARE-09 중복 확인 시트', () => {
   async function renderDialog() {
     const chosen: string[] = [];

@@ -11,28 +11,33 @@ import { createItem, findExistingItem, useItems } from '@/features/items/items-a
 import { DuplicateDialog } from '@/features/share/components/duplicate-dialog';
 import { clearStashedShare, readStashedShare, stashShare } from '@/features/share/pending-share';
 import {
-  itemFromShare,
   planShare,
   shareOutcome,
   shareStart,
   type SavableIntake,
   type ShareOutcome,
 } from '@/features/share/share-flow';
+import { applyShare, type ApplyResult } from '@/features/share/share-apply';
+import { shareInbox } from '@/features/share/share-inbox';
 import { shareParamsToStash } from '@/features/share/share-intake';
+import { addShots, createShotItem, currentShotsOf, shotsOf, useShots } from '@/features/shots/shots-api';
 import { useOfflineQueue } from '@/lib/offline-queue/sync';
 
 type Duplicate = { existingId: string; intake: SavableIntake; fromStash: boolean };
 
 /**
  * PWA 공유 대상(Web Share Target, SHARE-02 웹 대체) — Android Chrome에 설치된 PWA의 공유 시트에서 들어온다.
- * manifest share_target이 GET /share?title&text&url 로 보낸다.
+ * manifest share_target이 POST로 보내면 서비스 워커가 이미지를 보관하고 GET /share?title&text&url&files 로 넘긴다.
+ * 링크·텍스트·이미지가 함께 오면 하나의 아이템(SHARE-02), 이미지만 오면 스크린샷 아이템(SHOT-05).
  * 받으면 바로 제목 없는 아이템을 만들고 S-INPUT으로 (SHARE-06). 같은 링크가 있으면 먼저 묻는다 (SHARE-09).
  */
 export default function ShareScreen() {
-  const params = useLocalSearchParams<{ title?: string; text?: string; url?: string }>();
+  const params = useLocalSearchParams<{ title?: string; text?: string; url?: string; files?: string }>();
   const { route, userId } = useAuthRoute();
   const queueReady = useOfflineQueue((s) => s.hydrated);
   const { items } = useItems(route === 'app' ? userId : undefined);
+  const allShots = useShots(route === 'app' ? userId : undefined);
+  const [failed, setFailed] = useState<string | null>(null);
   // 같은 공유를 두 번 처리하지 않도록 결정은 로그인 상태·대기열 준비가 바뀔 때만 다시 한다 (보관본을 지워도 그대로)
   const paramsKey = JSON.stringify(shareParamsToStash(params));
   const action = useMemo(
@@ -43,19 +48,34 @@ export default function ShareScreen() {
   // 새로고침·이펙트 재실행으로 같은 공유가 두 번 저장되지 않게 한 번만 처리한다
   const handled = useRef(false);
 
-  /** SHARE-09 결과·선택대로 생성하거나 기존 항목을 연다. 시트가 필요하면 띄운다 */
+  /** SHARE-09 결과·선택대로 생성하거나 기존 항목을 연다. 시트가 필요하면 띄운다 (저장 규칙은 share-apply.ts) */
   async function apply(outcome: ShareOutcome, intake: SavableIntake, existingId: string | null, fromStash: boolean) {
     if (outcome.type === 'ask') return setDuplicate({ existingId: existingId!, intake, fromStash });
     setDuplicate(null);
-    if (outcome.type === 'open') {
-      router.replace({ pathname: '/items/[id]', params: { id: outcome.id } });
-    } else {
-      if (!userId) return;
-      const id = await createItem(userId, itemFromShare(intake));
-      // 기록을 남기지 않아(replace) 입력을 마치고 뒤로가면 원래 앱으로 돌아간다
-      router.replace({ pathname: '/items/[id]/input', params: { id, via: 'share' } });
+    if (!userId) return;
+    let result: ApplyResult;
+    try {
+      result = await applyShare(
+        {
+          createItem: (data) => createItem(userId, data),
+          createShotItem: (files) => createShotItem(userId, files),
+          addShots: (itemId, files, current) => addShots(userId, itemId, files, current),
+          currentShotsOf: (itemId) => currentShotsOf(userId, itemId),
+          cachedShotsOf: (itemId) => shotsOf(allShots, itemId),
+          inbox: shareInbox,
+          clearStash: clearStashedShare,
+        },
+        outcome,
+        intake,
+      );
+    } catch {
+      return setFailed('공유한 내용을 저장하지 못했어요. 다시 시도해 주세요');
     }
-    if (outcome.clearStash) clearStashedShare();
+    if (result.go === 'failed') return setFailed(result.message);
+    const note = result.note ? { note: result.note } : {};
+    // 기록을 남기지 않아(replace) 입력을 마치고 뒤로가면 원래 앱으로 돌아간다
+    if (result.go === 'detail') router.replace({ pathname: '/items/[id]', params: { id: result.id, ...note } });
+    else router.replace({ pathname: '/items/[id]/input', params: { id: result.id, via: 'share', ...note } });
   }
 
   useEffect(() => {
@@ -89,6 +109,19 @@ export default function ShareScreen() {
         </ThemedText>
         <Pressable accessibilityRole="button" onPress={() => router.replace(to)} style={styles.primary}>
           <ThemedText style={styles.primaryText}>{to === '/login' ? '로그인하기' : '계속하기'}</ThemedText>
+        </Pressable>
+      </ThemedView>
+    );
+  }
+
+  if (failed) {
+    return (
+      <ThemedView style={styles.center}>
+        <ThemedText themeColor="textSecondary" accessibilityRole="alert">
+          {failed}
+        </ThemedText>
+        <Pressable accessibilityRole="button" onPress={() => router.replace('/')} style={styles.link}>
+          <ThemedText type="linkPrimary">보관함으로</ThemedText>
         </Pressable>
       </ThemedView>
     );

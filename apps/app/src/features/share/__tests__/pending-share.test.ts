@@ -12,7 +12,14 @@ describe('AUTH-03 로그인 전 공유 보관본 해석 (parseStashedShare)', ()
       title: '제목',
       text: '성수 카페 https://www.instagram.com/reel/A/',
       url: '',
+      files: '', // M5-2: 함께 온 이미지 보관함 id (없으면 빈 값)
     });
+  });
+
+  it('M5-2: 이미지만 공유한 보관본도 되읽는다 (로그인 후 스크린샷 아이템으로 저장)', () => {
+    const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    const stashed = shareParamsToStash({ files: id });
+    expect(parseStashedShare(JSON.stringify(stashed))).toEqual({ title: '', text: '', url: '', files: id });
   });
 
   it('보관본이 없으면 null', () => {
@@ -37,6 +44,7 @@ describe('AUTH-03 로그인 전 공유 보관본 해석 (parseStashedShare)', ()
       title: '2026',
       text: 'https://x.com/a/status/1',
       url: '',
+      files: '', // M5-2 이전에 보관된 값(files 칸 없음)도 읽힌다
     });
   });
 });

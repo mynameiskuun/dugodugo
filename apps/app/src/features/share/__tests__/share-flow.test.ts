@@ -196,3 +196,45 @@ describe('SHARE-09 중복 확인 결과·선택 (shareOutcome)', () => {
     }
   });
 });
+
+describe('SHOT-05·SHARE-02 이미지만 공유 (M5-2 files)', () => {
+  const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
+
+  it('로그인 상태: 이미지만 와도 저장한다 — 링크 없는 아이템, 중복 확인 없음', () => {
+    expect(planShare({ route: 'app', params: { files: ID }, stashed: null, queueReady: true })).toEqual({
+      type: 'save',
+      intake: { kind: 'text', memo: null, filesId: ID },
+      checkDuplicate: false,
+      fromStash: false,
+    });
+  });
+
+  it('AUTH-03: 로그아웃 상태에서 이미지만 공유해도 보관하고 로그인 안내 (이미지를 잃지 않음)', () => {
+    expect(planShare({ route: 'login', params: { files: ID }, stashed: null, queueReady: false })).toMatchObject({
+      type: 'signin',
+      stash: { files: ID },
+      hasShare: true,
+    });
+  });
+
+  it('AUTH-03: 로그인 뒤 보관본(이미지만)을 이어서 저장한다', () => {
+    const stashed = { title: '', text: '', url: '', files: ID };
+    expect(planShare({ route: 'app', params: {}, stashed, queueReady: true })).toMatchObject({
+      type: 'save',
+      intake: { kind: 'text', filesId: ID },
+      fromStash: true,
+    });
+  });
+
+  it('링크 + 이미지는 링크 공유로 중복 확인을 한다 (SHARE-09)', () => {
+    expect(planShare({ route: 'app', params: { url: 'https://youtu.be/a', files: ID }, stashed: null, queueReady: true })).toMatchObject({
+      type: 'save',
+      intake: { kind: 'link', filesId: ID },
+      checkDuplicate: true,
+    });
+  });
+
+  it('보관함 id가 UUID가 아니면 없는 것으로 본다 (빈 공유)', () => {
+    expect(planShare({ route: 'app', params: { files: '../x' }, stashed: null, queueReady: true })).toMatchObject({ type: 'empty' });
+  });
+});

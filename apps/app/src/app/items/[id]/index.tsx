@@ -9,9 +9,11 @@ import { DeleteItemButton } from '@/features/items/components/delete-item-button
 import { useMyProfile } from '@/features/auth/profile-api';
 import { formatDate } from '@/features/items/format-date';
 import { doneLabel } from '@/features/items/item-rules';
-import { deleteItem, toggleItemDone, useCategories, useItem } from '@/features/items/items-api';
+import { deleteItem, toggleItemDone, updateItem, useCategories, useItem } from '@/features/items/items-api';
 import { platformLabel } from '@/features/items/platform-label';
 import { Thumbnail } from '@/features/preview/components/thumbnail';
+import { LinkConnect } from '@/features/clipboard/components/link-connect';
+import { parseShareNote, SHARE_NOTE_TEXT } from '@/features/share/share-images';
 import { ItemShots } from '@/features/shots/components/item-shots';
 import { firstShots, useShots, useShotUris } from '@/features/shots/shots-api';
 import { useTheme } from '@/hooks/use-theme';
@@ -19,7 +21,8 @@ import { useTheme } from '@/hooks/use-theme';
 /** S-DETAIL: 상세, RECORD-01 완료 토글, ITEM-07 삭제(확인 시트), ITEM-08 원본 열기(웹: 새 탭) */
 export default function ItemDetailScreen() {
   const theme = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, note: noteParam } = useLocalSearchParams<{ id: string; note?: string }>();
+  const note = parseShareNote(noteParam);
   const userId = useSession((s) => s.session?.user.id);
   const { item, isLoading } = useItem(userId, id);
   const first = firstShots(useShots(userId)).find((s) => s.item_id === id);
@@ -49,6 +52,12 @@ export default function ItemDetailScreen() {
     <ThemedView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
         <Thumbnail item={item} variant="detail" firstShotUri={firstShotUri} />
+        {/* 공유로 기존 항목에 이미지를 붙인 결과 (PRD 12장 "10장까지 저장돼요") */}
+        {note ? (
+          <ThemedText type="small" accessibilityRole="alert">
+            {SHARE_NOTE_TEXT[note]}
+          </ThemedText>
+        ) : null}
         {item.status === 'pending' ? (
           <View style={styles.pendingBox}>
             <ThemedText type="smallBold" style={styles.badgeText}>
@@ -78,6 +87,9 @@ export default function ItemDetailScreen() {
             </ThemedText>
           </Pressable>
         ) : null}
+
+        {/* CLIP-04 링크 없는(스크린샷) 아이템에 원본 링크 연결 */}
+        {!source ? <LinkConnect onConnect={(patch) => updateItem(userId, item.id, patch)} /> : null}
 
         {/* SHOT-01 상세에서도 추가·삭제 */}
         <ItemShots userId={userId} itemId={item.id} />
