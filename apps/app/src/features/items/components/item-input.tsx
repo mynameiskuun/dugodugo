@@ -23,6 +23,8 @@ type Props = {
   shots?: ReactNode;
   /** 공유 처리 결과 안내 (PRD 12장 "10장까지 저장돼요") */
   notice?: string | null;
+  /** NOTE-05 (1) 공유로 받았을 때 함께 담을 공유 노트 선택 (라우트가 넣는다) */
+  destination?: ReactNode;
 };
 
 /** 부록 B 화면 문구 */
@@ -34,7 +36,7 @@ export const INPUT_COPY = {
 };
 
 /** S-INPUT 정보 입력 화면 (공유 수신 직후, 앱 실행 게이트, "정보 입력 필요" 카드 탭) */
-export function ItemInput({ item, categories, progress, onComplete, onLater, shots, notice }: Props) {
+export function ItemInput({ item, categories, progress, onComplete, onLater, shots, notice, destination }: Props) {
   const theme = useTheme();
   const platform = platformLabel(item.platform);
   const source = item.url ?? item.url_raw;
@@ -97,6 +99,7 @@ export function ItemInput({ item, categories, progress, onComplete, onLater, sho
       submitLabel="완료"
       onSubmit={onComplete}
       header={header}
+      attachments={destination}
       footer={footer}
     />
   );

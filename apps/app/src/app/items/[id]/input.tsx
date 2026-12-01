@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -16,6 +17,10 @@ import {
   type InputExit,
 } from '@/features/items/input-gate';
 import { updateItem, useCategories, useItems } from '@/features/items/items-api';
+import { NoteDestination } from '@/features/notes/components/note-destination';
+import { NOTE_ERROR, type NoteError } from '@/features/notes/note-rules';
+import { useMyNotes } from '@/features/notes/notes-api';
+import { addSharedToNote } from '@/features/notes/share-to-note';
 import { parseShareNote, SHARE_NOTE_TEXT } from '@/features/share/share-images';
 import { ItemShots } from '@/features/shots/components/item-shots';
 
@@ -38,6 +43,11 @@ export default function ItemInputScreen() {
   const { data: categories = [] } = useCategories(userId);
   const gate = useInputGate();
   const item = items.find((i) => i.id === params.id);
+  // NOTE-05 (1) 공유로 받았을 때만 "공유 노트에도 담기"
+  const notes = useMyNotes(via === 'share' ? userId : undefined);
+  const [noteId, setNoteId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [noteError, setNoteError] = useState<NoteError | null>(null);
 
   if (!item || !userId) {
     return (
@@ -68,7 +78,16 @@ export default function ItemInputScreen() {
     });
 
   async function complete({ title, categoryId, memo }: ItemFormValues) {
+    if (adding) return;
     await updateItem(userId!, item!.id, { title, category_id: categoryId, memo });
+    // NOTE-05 (1) 공유 노트에도 담기: 보관함 저장(대기열) → 업로드를 잠깐 기다림 → 복사본으로 담기. 실패하면 이유를 보여 주고 머문다
+    if (noteId && title) {
+      setAdding(true);
+      setNoteError(null);
+      const err = await addSharedToNote(userId!, noteId, { id: item!.id, title, url: item!.url, platform: item!.platform, category_name: categories.find((c) => c.id === categoryId)?.name ?? null });
+      setAdding(false);
+      if (err && err !== 'duplicate_item') return setNoteError(err);
+    }
     go(exit('complete')); // ITEM-03: 게이트면 다음 pending으로
   }
 
@@ -84,7 +103,8 @@ export default function ItemInputScreen() {
         onComplete={complete}
         onLater={later}
         shots={<ItemShots userId={userId} itemId={item.id} />}
-        notice={note ? SHARE_NOTE_TEXT[note] : null}
+        notice={adding ? '공유 노트에 담는 중…' : noteError ? NOTE_ERROR[noteError] : note ? SHARE_NOTE_TEXT[note] : null}
+        destination={via === 'share' ? <NoteDestination notes={notes.data ?? []} selected={noteId} onSelect={setNoteId} /> : null}
       />
     </ThemedView>
   );
