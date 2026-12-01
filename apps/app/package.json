@@ -7,6 +7,8 @@
     "@shopify/flash-list": "2.3.2",
     "@supabase/supabase-js": "^2.119.2",
     "@tanstack/react-query": "^5.108.4",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/kor": "^1.0.0",
     "expo": "~58.0.26",
     "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.16",
@@ -34,6 +36,7 @@
     "react-native-screens": "~4.30.1",
     "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.0",
+    "tesseract.js": "^7.0.0",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -51,8 +54,8 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "web": "expo start --web",
-    "build:web": "node scripts/check-web-env.mjs && expo export --platform web && node scripts/sw-precache.mjs",
+    "web": "node scripts/copy-ocr-assets.mjs && expo start --web",
+    "build:web": "node scripts/check-web-env.mjs && node scripts/copy-ocr-assets.mjs && expo export --platform web && node scripts/sw-precache.mjs",
     "start": "expo start --dev-client",
     "start:go": "expo start --go",
     "android": "expo run:android",
