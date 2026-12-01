@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { canReadClipboard, readClipboardText } from '@/lib/clipboard';
 import { analyzeUrl, type AnalyzedShare } from '@/lib/normalize';
 
 import { charLength, ITEM_ERROR, MEMO_MAX, TITLE_MAX, validateMemo, validateTitle } from '../item-rules';
@@ -25,10 +26,14 @@ type Props = {
   categories: Category[];
   submitLabel: string;
   onSubmit: (values: ItemFormValues) => void;
+  /** 폼 위 안내 (S-INPUT 문구·진행 표시) */
+  header?: ReactNode;
+  /** 저장 버튼 아래 (S-INPUT "나중에 하기") */
+  footer?: ReactNode;
 };
 
 /** ITEM-01 입력 폼: 제목(1~60자, 비우면 pending), 카테고리(선택 1개), 메모(0~500자). 새 항목은 링크 붙여넣기 포함 */
-export function ItemForm({ withLink, initial, categories, submitLabel, onSubmit }: Props) {
+export function ItemForm({ withLink, initial, categories, submitLabel, onSubmit, header, footer }: Props) {
   const theme = useTheme();
   const [linkText, setLinkText] = useState('');
   const [title, setTitle] = useState(initial?.title ?? '');
@@ -38,6 +43,15 @@ export function ItemForm({ withLink, initial, categories, submitLabel, onSubmit 
 
   const link = withLink && linkText.trim() ? analyzeUrl(linkText) : null;
   const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }];
+
+  // iPhone 웹: 링크 복사 → 앱에서 붙여넣기 (web-mvp 1장 SHARE-01 대체). 버튼을 누를 때만 읽는다
+  // 정적 렌더링(SSG)에는 클립보드가 없다 → 서버 스냅샷 false로 하이드레이션 불일치를 막는다
+  const pasteAvailable = useSyncExternalStore(noSubscribe, canReadClipboard, () => false) && withLink;
+  async function paste() {
+    const text = await readClipboardText();
+    if (text) setLinkText(text);
+    else setError('클립보드를 읽지 못했어요. 입력칸을 길게 눌러 붙여넣어 주세요');
+  }
 
   function submit() {
     if (withLink && !link?.url) return setError('링크를 찾지 못했어요. 게시물 주소를 붙여넣어 주세요');
@@ -51,9 +65,17 @@ export function ItemForm({ withLink, initial, categories, submitLabel, onSubmit 
 
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      {header}
       {withLink && (
         <View style={styles.field}>
-          <ThemedText type="smallBold">링크</ThemedText>
+          <View style={styles.labelRow}>
+            <ThemedText type="smallBold">링크</ThemedText>
+            {pasteAvailable ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="클립보드에서 붙여넣기" onPress={paste} style={styles.paste}>
+                <ThemedText type="linkPrimary">붙여넣기</ThemedText>
+              </Pressable>
+            ) : null}
+          </View>
           <TextInput
             value={linkText}
             onChangeText={setLinkText}
@@ -130,9 +152,12 @@ export function ItemForm({ withLink, initial, categories, submitLabel, onSubmit 
       <Pressable accessibilityRole="button" accessibilityLabel={submitLabel} onPress={submit} style={styles.submit}>
         <ThemedText style={styles.submitText}>{submitLabel}</ThemedText>
       </Pressable>
+      {footer}
     </ScrollView>
   );
 }
+
+const noSubscribe = () => () => {};
 
 function Counter({ length, max }: { length: number; max: number }) {
   const over = length > max;
@@ -146,7 +171,8 @@ function Counter({ length, max }: { length: number; max: number }) {
 const styles = StyleSheet.create({
   container: { padding: Spacing.four, gap: Spacing.four },
   field: { gap: Spacing.two },
-  labelRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  paste: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.two },
   input: { minHeight: 48, borderRadius: 12, paddingHorizontal: Spacing.three, fontSize: 16 },
   memo: { minHeight: 120, paddingTop: Spacing.three, textAlignVertical: 'top' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },

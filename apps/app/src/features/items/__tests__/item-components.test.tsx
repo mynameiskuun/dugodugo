@@ -118,6 +118,15 @@ describe('ITEM-07 삭제 확인 시트', () => {
     expect(screen.queryByText('이 항목을 삭제할까요?')).toBeNull();
   });
 
+  it('확인 시트 바깥을 눌러 닫으면 삭제하지 않는다 (공용 시트의 닫기 기본값 = 취소)', async () => {
+    const onDelete = jest.fn();
+    await render(<DeleteItemButton onDelete={onDelete} />);
+    await fireEvent.press(screen.getByRole('button', { name: '삭제' }));
+    await fireEvent.press(screen.getByLabelText('닫기'));
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(screen.queryByText('이 항목을 삭제할까요?')).toBeNull();
+  });
+
   it('확인 시트에서 삭제하기를 누르면 한 번 삭제한다', async () => {
     const onDelete = jest.fn();
     await render(<DeleteItemButton onDelete={onDelete} />);
