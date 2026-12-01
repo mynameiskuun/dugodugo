@@ -62,7 +62,8 @@ afterAll(async () => {
       const paths = (files.data ?? []).map((x) => `${id}/${f.name}/${x.name}`);
       if (paths.length) await admin.storage.from(SHOTS_BUCKET).remove(paths);
     }
-    await admin.auth.admin.deleteUser(id);
+    const { error } = await admin.auth.admin.deleteUser(id);
+    if (error) throw new Error(`테스트 사용자 삭제 실패(${id}): ${error.message}`); // 조용히 남지 않게
   }
 });
 
@@ -264,6 +265,22 @@ describe('SHOT-01·03·04 스크린샷 업로드·삭제 (실제 로컬 Storage)
     expect(await sendOp(b.client, forged, withBlob)).toBe('drop'); // B의 세션으로
     expect(await objectsIn(a.id, itemId)).toEqual([]);
     expect(await shotRows(itemId)).toEqual([]);
+  });
+
+  it('AUTH-04 전제: 스크린샷이 있는 사용자도 Auth 관리 API로 삭제된다 (아이템·장·병합 기록 연쇄 삭제)', async () => {
+    // 회귀: OCR 합본 트리거가 Auth 역할 권한으로 items를 갱신하다 "Database error deleting user" (20261202110000에서 수정)
+    const c = await makeUser('탈퇴할 사용자');
+    const itemId = await newItem(c);
+    const shotOnly = await newItem(c);
+    await sendOp(c.client, addOp(c, itemId, randomUUID(), 0, '글자'), withBlob);
+    const dismissed = await c.client.from('dismissed_merges').insert({ user_id: c.id, link_item_id: itemId, shot_item_id: shotOnly });
+    expect(dismissed.error).toBeNull();
+    const { error } = await admin.auth.admin.deleteUser(c.id);
+    expect(error).toBeNull();
+    expect((await admin.from('items').select('id').eq('user_id', c.id)).data).toEqual([]);
+    expect((await admin.from('item_shots').select('id').eq('item_id', itemId)).data).toEqual([]);
+    expect((await admin.from('dismissed_merges').select('user_id').eq('user_id', c.id)).data).toEqual([]);
+    users.splice(users.indexOf(c.id), 1);
   });
 
   it('RLS: 다른 사용자는 내 아이템을 지워도 파일이 지워지지 않는다', async () => {

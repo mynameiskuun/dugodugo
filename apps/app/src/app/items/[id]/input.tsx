@@ -16,6 +16,7 @@ import {
   type InputExit,
 } from '@/features/items/input-gate';
 import { updateItem, useCategories, useItems } from '@/features/items/items-api';
+import { parseShareNote, SHARE_NOTE_TEXT } from '@/features/share/share-images';
 import { ItemShots } from '@/features/shots/components/item-shots';
 
 /** 공유로 들어온 경우(home) 기록을 남기지 않아(replace) 뒤로가기로 원래 앱에 돌아간다 */
@@ -29,7 +30,8 @@ function go(exit: InputExit) {
 
 /** S-INPUT: 제목 없는 아이템 마무리. 대기열에 먼저 쓰므로 오프라인에서도 완료된다 (SHARE-07) */
 export default function ItemInputScreen() {
-  const params = useLocalSearchParams<{ id: string; via?: string }>();
+  const params = useLocalSearchParams<{ id: string; via?: string; note?: string }>();
+  const note = parseShareNote(params.note);
   const via = parseVia(params.via);
   const userId = useSession((s) => s.session?.user.id);
   const { items, isLoading } = useItems(userId);
@@ -82,6 +84,7 @@ export default function ItemInputScreen() {
         onComplete={complete}
         onLater={later}
         shots={<ItemShots userId={userId} itemId={item.id} />}
+        notice={note ? SHARE_NOTE_TEXT[note] : null}
       />
     </ThemedView>
   );

@@ -98,7 +98,7 @@ export function shareOutcome({
 /** 공유 내용 → 새 아이템. 제목은 비워 둔다(pending) — 사용자가 S-INPUT에서 입력한다 (ITEM-02, SHARE-06) */
 export function itemFromShare(intake: SavableIntake): Omit<ItemCreate, 'id'> {
   if (intake.kind === 'text') {
-    return { url: null, url_raw: null, platform: null, is_closed: false, title: null, category_id: null, memo: intake.memo };
+    return { url: null, url_raw: null, platform: null, is_closed: false, title: null, category_id: null, memo: intake.memo ?? null };
   }
   const { link, memo } = intake;
   return {

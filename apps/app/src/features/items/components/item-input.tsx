@@ -21,6 +21,8 @@ type Props = {
   onLater: () => void;
   /** SHOT-01 스크린샷 영역 (라우트가 ItemShots를 넣는다) */
   shots?: ReactNode;
+  /** 공유 처리 결과 안내 (PRD 12장 "10장까지 저장돼요") */
+  notice?: string | null;
 };
 
 /** 부록 B 화면 문구 */
@@ -32,7 +34,7 @@ export const INPUT_COPY = {
 };
 
 /** S-INPUT 정보 입력 화면 (공유 수신 직후, 앱 실행 게이트, "정보 입력 필요" 카드 탭) */
-export function ItemInput({ item, categories, progress, onComplete, onLater, shots }: Props) {
+export function ItemInput({ item, categories, progress, onComplete, onLater, shots, notice }: Props) {
   const theme = useTheme();
   const platform = platformLabel(item.platform);
   const source = item.url ?? item.url_raw;
@@ -56,6 +58,11 @@ export function ItemInput({ item, categories, progress, onComplete, onLater, sho
         <View style={[styles.notice, { backgroundColor: theme.backgroundElement }]}>
           <ThemedText type="small">{INPUT_COPY.closed(platform)}</ThemedText>
         </View>
+      ) : null}
+      {notice ? (
+        <ThemedText type="small" accessibilityRole="alert">
+          {notice}
+        </ThemedText>
       ) : null}
       {shots ? (
         <View style={styles.shots}>

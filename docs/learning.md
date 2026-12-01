@@ -211,6 +211,29 @@ S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리),
 - **비동기 초기화 순서 함정**(리뷰에서 찾은 데이터 유실 결함): 앱 시작 직후 대기열은 IndexedDB에서 **아직 불러오는 중**이라 메모리에서는 비어 보인다. 이때 "대기열에 없는 이미지는 지운다"를 돌리면 업로드 전 이미지를 전부 지운다. 그래서 정리는 `queueReady()`(불러오기 완료 Promise)를 기다리고, 이미지 목록을 먼저 읽은 뒤 대기열을 나중에 읽는다(`features/shots/blob-cleanup.ts`). Spring으로 치면 `@PostConstruct`가 끝나기 전 빈을 쓰는 문제와 비슷하다 — "준비됐다" 신호를 명시적으로 기다려야 한다.
 - **같은 이름 파일의 플랫폼 분기 함정**: `image-prepare.web.ts`가 `./image-prepare`를 import하면 웹에서는 **자기 자신**으로 해석된다(Metro가 `.web.ts`를 먼저 고름). 공통 로직은 다른 이름(`resize.ts`)으로 뺀다.
 
+### M5-2 사진 앱 공유·병합·클립보드 (SHARE-02, CLIP-01~04)
+
+```
+[갤러리 공유 → 모아] 브라우저가 POST /share (multipart: title·text·url·shots[])
+  → 서비스 워커 fetch 핸들러가 가로챔(서버로 안 감)                         public/sw.js handleShare
+      이미지 앞 10장 → IndexedDB moa-share-inbox[id]
+      303 → GET /share?title&text&url&files=<id>  (POST 재전송 방지 — PRG 패턴)
+  → /share 화면: parseShare(files 포함) → 아이템 생성                        app/share.tsx, features/share/share-intake.ts
+      → attachSharedImages: 보관함 꺼내기 → addShots(1600px JPEG, 대기열) → 보관분 삭제   features/share/share-images.ts
+[병합] 보관함: findMergeCandidate(5분·링크만/스크린샷만·거절·대기 중 제외)    features/merge/merge-candidates.ts
+  [하나로 합치기] → Storage 복사 → rpc('merge_items') → 옛 폴더 삭제           features/merge/merge-api.ts
+       RPC: 잠금 → 장 이동·경로 변경 → 메모·카테고리·제목 승계 → 스크린샷 아이템 삭제 (한 트랜잭션)
+  [아니요] → 기기 기록 + dismissed_merges
+```
+
+- **서비스 워커 = 브라우저 안의 프록시(필터)**: 같은 출처 요청을 가로채 응답을 대신 만들 수 있다. Spring의 `Filter`/`HandlerInterceptor`가 컨트롤러 앞에서 요청을 처리하는 것과 비슷하지만, **사용자 기기 안**에서 돈다. 그래서 공유 이미지를 서버에 보내지 않고 기기에 보관할 수 있다.
+- **303 See Other (PRG 패턴)**: POST를 처리한 뒤 GET 주소로 보내 새로고침해도 POST가 다시 가지 않게 한다 — Spring MVC의 `redirect:` + Post/Redirect/Get과 같다.
+- **Postgres 함수(RPC) = `@Transactional` 서비스 메서드**: `merge_items`는 여러 테이블 변경을 한 트랜잭션으로 묶는다(실패하면 전부 롤백). `select … for update`로 두 행을 잠그고, 교착을 피하려 항상 id 순서로 잠근다. 앱은 `supabase.rpc('merge_items', {…})`로 부른다(PostgREST가 `POST /rest/v1/rpc/merge_items`로 노출).
+- **DB와 파일 저장소는 한 트랜잭션으로 묶을 수 없다**: 그래서 "복사 → DB → 옛 것 삭제" 순서로 **어느 단계에서 실패해도 DB가 없는 파일을 가리키지 않게** 설계한다(최악은 고아 파일). 분산 트랜잭션 대신 보상 작업으로 일관성을 맞추는 사가(Saga) 패턴의 작은 형태.
+  - **"오류 응답" ≠ "실패"**: 서버는 커밋했는데 응답만 끊길 수 있다(타임아웃). 이때 보상 작업(복사본 삭제)을 하면 오히려 데이터를 망가뜨린다 → 결과를 다시 조회해 커밋 여부를 확인한 뒤 보상한다(`features/merge/merge-api.ts` `mergeCommitted`). Spring에서 결제 API 타임아웃 뒤 바로 취소하지 않고 상태를 조회하는 것과 같다.
+  - **낙관적 확인**: 파일을 복사한 장 목록을 RPC에 넘겨 서버가 같은지 확인한다(다르면 거부) — JPA `@Version`처럼 "내가 본 상태 그대로일 때만" 반영.
+- **security invoker vs definer**(결함 수정에서 배운 것): invoker 함수는 **호출한 역할의 권한**으로 돈다. 사용자 삭제 연쇄는 Auth 전용 역할(`supabase_auth_admin`)로 돌아 `items` 권한이 없어 트리거가 실패했다. definer는 함수 소유자 권한으로 돈다(Java의 `doPrivileged`와 비슷) — 그래서 계산 범위를 좁게(바뀐 행의 아이템 합본만) 유지해야 안전하다.
+
 ---
 
 ## 10. 추후 학습 필요
@@ -229,7 +252,10 @@ S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리),
 - [ ] HTTP 리다이렉트(301·302·307·308)와 `fetch`의 `redirect: 'manual'`, 문자 인코딩(UTF-8·EUC-KR, `TextDecoder`)
 - [ ] Supabase Storage(비공개 버킷, 서명 URL, 정책) — M5-1 구현됨(9장 M5-1). 남은 것: 이미지 변환(Storage image transformation, 유료 플랜)·CDN 캐시와 서명 URL의 관계, 사용량·비용 모니터링
 - [ ] Web Worker + Tesseract.js(브라우저 OCR) — M5-1 구현됨. 남은 것: 정확도 개선(전처리: 흑백·대비), 모바일 메모리·속도 측정, Worker 메시지 직렬화 비용
-- [ ] IndexedDB(트랜잭션·버전 업그레이드·저장 한도와 브라우저의 데이터 삭제 정책) — 오프라인 대기열·스크린샷 보관
+- [ ] IndexedDB(트랜잭션·버전 업그레이드·저장 한도와 브라우저의 데이터 삭제 정책) — 오프라인 대기열·스크린샷 보관·공유 이미지 보관함
+- [ ] Service Worker fetch 가로채기·Web Share Target Level 2(POST·files)·업데이트 시점(언제 새 sw.js가 제어하나) — `public/sw.js`
+- [ ] Postgres `security definer` 함수의 위험과 안전한 작성법(search_path 고정, 범위 최소화, 권한 revoke) — `20261202110000_shot_ocr_trigger_definer.sql`
+- [ ] Supabase Auth 관리 API와 DB 역할(`supabase_auth_admin`·`authenticated`·`service_role`) — 계정 삭제(AUTH-04) 전에
 - [ ] PostgreSQL 트리거·`for update` 행 잠금·동시성(경합 시 10장 제한) — `20261202000000_m5_shots.sql`
 - [ ] `pg_trgm` 인덱스·`ILIKE` 성능, `EXPLAIN ANALYZE` — M6 검색
 - [ ] Supabase Realtime(Postgres 변경 구독) — M7 공유 노트

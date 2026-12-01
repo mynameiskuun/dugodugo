@@ -38,4 +38,7 @@ export type ItemPatch = Partial<Pick<Item, 'title' | 'category_id' | 'memo' | 'i
  */
 export type MetaPatch = Partial<Pick<Item, 'og_image_url' | 'og_title_suggestion'>>;
 
+/** CLIP-04 스크린샷 아이템에 링크 연결 (정규화·플랫폼 판별을 거친 값) */
+export type LinkPatch = Partial<Pick<Item, 'url' | 'url_raw' | 'platform' | 'is_closed'>>;
+
 export type Category = Pick<Database['public']['Tables']['categories']['Row'], 'id' | 'name' | 'sort_order'>;

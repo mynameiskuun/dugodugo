@@ -89,7 +89,7 @@ describe('SHARE-02 웹 공유 수신 해석 (NORM-01 적용)', () => {
 
   it('ITEM-01 경계: 메모 초깃값은 500자까지만 (501자째부터 자른다, 이모지는 1자)', () => {
     const r = parseShare({ text: '😀'.repeat(501) });
-    expect(r.kind === 'text' && [...r.memo].length).toBe(500);
+    expect(r.kind === 'text' && [...(r.memo ?? '')].length).toBe(500);
     const exact = parseShare({ text: '가'.repeat(500) });
     expect(exact.kind === 'text' && exact.memo).toBe('가'.repeat(500));
   });

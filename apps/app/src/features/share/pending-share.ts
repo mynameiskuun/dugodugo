@@ -8,7 +8,7 @@ import type { ShareParams } from './share-intake';
 
 export const PENDING_SHARE_KEY = 'moa.pendingShare';
 
-type Stashed = { title: string; text: string; url: string };
+type Stashed = { title: string; text: string; url: string; files?: string };
 
 export function stashShare(params: Stashed): void {
   kvSetSync(PENDING_SHARE_KEY, JSON.stringify(params));
@@ -21,8 +21,8 @@ export function parseStashedShare(raw: string | null): ShareParams | null {
     const v = JSON.parse(raw) as Partial<Record<keyof Stashed, unknown>> | null;
     if (!v || typeof v !== 'object') return null;
     const field = (x: unknown) => (x == null ? '' : String(x).trim());
-    const out = { title: field(v.title), text: field(v.text), url: field(v.url) };
-    return out.title || out.text || out.url ? out : null;
+    const out = { title: field(v.title), text: field(v.text), url: field(v.url), files: field(v.files) };
+    return out.title || out.text || out.url || out.files ? out : null;
   } catch {
     return null;
   }

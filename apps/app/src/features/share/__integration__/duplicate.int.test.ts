@@ -57,7 +57,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  for (const id of users) await admin.auth.admin.deleteUser(id);
+  for (const id of users) {
+    const { error } = await admin.auth.admin.deleteUser(id);
+    if (error) throw new Error(`테스트 사용자 삭제 실패(${id}): ${error.message}`); // 조용히 남지 않게
+  }
 });
 
 describe('SHARE-09 중복 조회 (실제 RLS)', () => {

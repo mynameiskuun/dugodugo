@@ -51,6 +51,14 @@ export function useShots(userId: string | undefined): DisplayShot[] {
   );
 }
 
+/** 한 아이템의 지금 장 (서버 + 대기열) — 화면 목록을 아직 못 받았을 때(공유 직후) 10장 계산용 */
+export async function currentShotsOf(userId: string, itemId: string): Promise<DisplayShot[]> {
+  const { data, error } = await supabase.from('item_shots').select('id, item_id, storage_path, sort_order').eq('item_id', itemId);
+  if (error) throw error;
+  const { ops, confirmed } = useOfflineQueue.getState();
+  return shotsOf(applyShotOps(data, [...confirmed, ...ops], userId), itemId);
+}
+
 export function shotsOf(shots: readonly DisplayShot[], itemId: string): DisplayShot[] {
   return shots.filter((s) => s.item_id === itemId);
 }
