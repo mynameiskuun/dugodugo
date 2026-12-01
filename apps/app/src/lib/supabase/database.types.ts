@@ -407,6 +407,34 @@ isOneToOne: false
 "is_note_owner":
 { Args: { "p_note_id": string }; Returns: boolean
                            },
+"merge_items":
+{ Args: { "link_item_id": string,"shot_ids": (string)[],"shot_item_id": string }; Returns: {
+              "category_id": string | null,
+"created_at": string,
+"deleted_at": string | null,
+"done_at": string | null,
+"id": string,
+"is_closed": boolean,
+"is_done": boolean,
+"last_viewed_at": string,
+"memo": string | null,
+"ocr_text": string | null,
+"og_image_url": string | null,
+"og_title_suggestion": string | null,
+"platform": string | null,
+"status": string,
+"title": string | null,
+"updated_at": string,
+"url": string | null,
+"url_raw": string | null,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "items"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "note_id_of_item":
 { Args: { "p_note_item_id": string }; Returns: string
                            },
