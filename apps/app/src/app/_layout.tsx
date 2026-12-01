@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, useRootNavigationState } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -8,7 +8,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { signOut, startSessionListener } from '@/features/auth/session';
 import { useAuthRoute } from '@/features/auth/use-auth-route';
-import type { AuthRoute } from '@/features/auth/auth-route';
+import { authTransitionTarget, type AuthRoute, type AuthTarget, type SettledRoute } from '@/features/auth/auth-route';
 import { pendingCount } from '@/features/items/item-filters';
 import { useItems, useItemSync } from '@/features/items/items-api';
 import { badgeValue } from '@/features/items/pending-badge';
@@ -34,6 +34,7 @@ export default function RootLayout() {
 function AuthGatedStack() {
   useEffect(() => startSessionListener(), []);
   const { route, userId, retryProfile } = useAuthRoute();
+  useAuthTransitionRedirect(route);
   const appUserId = route === 'app' ? userId : undefined;
   // SHARE-07: 앱에 들어온(프로필까지 있는) 사용자의 오프라인 대기열만 업로드한다
   useItemSync(appUserId);
@@ -92,6 +93,32 @@ function AuthGatedStack() {
       <Stack.Screen name="invite/[token]" />
     </Stack>
   );
+}
+
+/**
+ * 로그인 상태가 바뀌면(로그인·프로필 완료·로그아웃) 정해진 화면으로 옮긴다 — Stack.Protected의 자동 선택에 맡기지 않는다.
+ * 'loading'은 건너뛰고 마지막으로 확정된 상태와 비교한다(로그인 → 프로필 조회 중 → 프로필 입력).
+ */
+function useAuthTransitionRedirect(route: AuthRoute) {
+  const settled = useRef<SettledRoute | null>(null);
+  const [target, setTarget] = useState<AuthTarget | null>(null);
+  useEffect(() => {
+    if (route === 'loading') return;
+    const t = authTransitionTarget(settled.current, route);
+    settled.current = route;
+    if (t) setTarget(t);
+  }, [route]);
+  // 'loading' 동안은 Stack 대신 로딩 표시를 그리므로 상태가 바뀌면 Stack이 새로 붙는다.
+  // 라우터가 준비된 뒤, Stack.Protected의 자체 이동보다 나중에(다음 틱) 옮겨야 덮이지 않는다
+  const navReady = !!useRootNavigationState()?.key;
+  useEffect(() => {
+    if (!target || !navReady) return;
+    const id = setTimeout(() => {
+      router.replace(target);
+      setTarget(null);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [target, navReady]);
 }
 
 /**
