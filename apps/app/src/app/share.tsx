@@ -6,7 +6,6 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useAuthRoute } from '@/features/auth/use-auth-route';
-import { inputGate } from '@/features/items/input-gate';
 import { createItem, findExistingItem, useItems } from '@/features/items/items-api';
 import { DuplicateDialog } from '@/features/share/components/duplicate-dialog';
 import { clearStashedShare, readStashedShare, stashShare } from '@/features/share/pending-share';
@@ -84,8 +83,6 @@ export default function ShareScreen() {
     handled.current = true;
     if (start.stash) stashShare(shareParamsToStash(start.stash));
     if (start.clearStash) clearStashedShare();
-    // 공유를 저장하는 세션은 앱 실행 게이트(ITEM-03)를 끼워 넣지 않는다
-    if (start.skipGate) inputGate.skip();
     if (action.type !== 'save' || start.next === 'none') return;
 
     const { intake, fromStash } = action;

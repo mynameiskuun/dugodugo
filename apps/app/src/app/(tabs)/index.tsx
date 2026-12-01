@@ -13,7 +13,7 @@ import { ItemCard } from '@/features/items/components/item-card';
 import { PendingBanner } from '@/features/items/components/pending-banner';
 import { ResurfaceStrip } from '@/features/items/components/resurface-strip';
 import { useHomeFilter } from '@/features/items/filter-store';
-import { pendingIdsOf, planHomeEntry, useInputGate } from '@/features/items/input-gate';
+import { inputGate, pendingIdsOf, planHomeEntry } from '@/features/items/input-gate';
 import { STATUS_FILTERS, categoryChips, filterItems, pendingCount, resolveCategoryFilter } from '@/features/items/item-filters';
 import { useCategories, useItems } from '@/features/items/items-api';
 import { resurfaceItems, showResurface } from '@/features/items/resurface';
@@ -71,22 +71,16 @@ export default function HomeScreen() {
   // CLIP-03 병합 제안
   const merge = useMergeSuggestion(userId, items, allShots, ready);
   useEffect(() => {
-    const { go, gate } = planHomeEntry({
-      hasStash: !!readStashedShare(),
-      ready,
-      pendingIds: pendingIdsOf(items),
-      gate: useInputGate.getState(),
-    });
-    useInputGate.setState(gate, true);
-    // NOTE-02: 로그인 전에 연 초대 링크가 있으면 초대 화면으로 (받은 공유가 먼저, 입력 게이트보다 먼저)
+    const { go } = planHomeEntry({ hasStash: !!readStashedShare() });
+    // NOTE-02: 로그인 전에 연 초대 링크가 있으면 초대 화면으로 (받은 공유가 먼저)
+    // ITEM-03 웹 대체: 제목 없는 항목이 있어도 자동으로 S-INPUT으로 옮기지 않는다 — 배너 [지금 입력하기]
     const invite = ready && go?.type !== 'share' ? readStashedInvite() : null;
     if (go?.type === 'share') router.replace('/share');
     else if (invite) {
       clearStashedInvite();
       router.push({ pathname: '/invite/[token]', params: { token: invite } });
-    } else if (go?.type === 'input') router.push({ pathname: '/items/[id]/input', params: { id: go.id, via: 'gate' } });
-    // 판정은 세션당 한 번(게이트 상태가 보장) — 목록이 준비된 시점의 값으로 정한다
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }
+    // 목록이 준비된 시점에 한 번
   }, [ready]);
 
   return (
@@ -145,7 +139,13 @@ export default function HomeScreen() {
               <MergeBanner pair={merge.pair} busy={merge.busy} error={merge.error} onMerge={merge.merge} onDismiss={merge.dismiss} />
             ) : null}
           </View>
-          <PendingBanner count={pending} />
+          <PendingBanner
+            count={pending}
+            onStart={() => {
+              const first = inputGate.begin(pendingIdsOf(items));
+              if (first) router.push({ pathname: '/items/[id]/input', params: { id: first, via: 'gate' } });
+            }}
+          />
           <ResurfaceStrip items={resurface} now={now} />
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsScroll}>

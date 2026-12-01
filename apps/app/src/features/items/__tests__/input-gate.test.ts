@@ -1,4 +1,5 @@
 import {
+  beginGate,
   dismissGate,
   gateProgress,
   initialGateState,
@@ -8,14 +9,13 @@ import {
   parseVia,
   pendingIdsOf,
   planHomeEntry,
-  skipGate,
-  startGate,
   useInputGate,
 } from '../input-gate';
 
-// 기대값 출처: PRD ITEM-03 "앱을 열 때 pending 아이템이 있으면 S-INPUT을 먼저 표시, 완료하면 다음 pending으로 이동(진행 표시 '1/3').
-// '나중에 하기'를 누르면 이번 앱 세션 동안 게이트 해제. 다음 콜드 스타트 때 다시 표시",
-// 6.3 Android 저장 흐름(공유 → S-INPUT → 완료 → 원래 앱 복귀: 공유로 들어온 세션은 게이트를 끼워 넣지 않는다).
+// 기대값 출처: PRD ITEM-03 "pending 아이템을 S-INPUT으로 차례로, 완료하면 다음 pending으로 이동(진행 표시 '1/3'), '나중에 하기'로 해제"
+// + 웹 대체(2026-12-01 결정, web-mvp 1장): 앱을 열 때 자동으로 옮기지 않고 보관함 배너 [지금 입력하기]로 시작한다
+//   (웹은 페이지를 새로 열 때마다가 콜드 스타트라 로그인 직후·새로고침마다 끌려가던 문제).
+// 6.3 Android 저장 흐름(공유 → S-INPUT → 완료 → 원래 앱 복귀).
 
 const items = [
   { id: 'a', status: 'pending' as const, created_at: '2026-12-01T01:00:00Z' },
@@ -24,129 +24,79 @@ const items = [
   { id: 'c', status: 'pending' as const, created_at: '2026-12-01T00:00:00Z' },
 ];
 
-describe('ITEM-03 앱 실행 게이트 (상태 전이)', () => {
+describe('ITEM-03 차례 입력 (상태 전이)', () => {
   it('ITEM-03: pending만, 최근 저장순으로 대상이 된다', () => {
     expect(pendingIdsOf(items)).toEqual(['b', 'a', 'c']);
   });
 
-  it('pending이 있으면 첫 항목을 먼저 보여 주고 진행 표시는 1/3', () => {
-    const { state, first } = startGate(initialGateState, ['b', 'a', 'c']);
+  it('[지금 입력하기]: 첫 항목부터, 진행 표시는 1/3', () => {
+    const { state, first } = beginGate(['b', 'a', 'c']);
     expect(first).toBe('b');
     expect(gateProgress(state, 'b')).toEqual({ current: 1, total: 3 });
   });
 
   it('완료하면 다음 pending으로 이동하고 진행 표시는 2/3, 3/3', () => {
-    const { state } = startGate(initialGateState, ['b', 'a', 'c']);
-    const pending = new Set(['a', 'c']);
-    expect(nextGateItem(state, 'b', pending)).toBe('a');
+    const { state } = beginGate(['b', 'a', 'c']);
+    expect(nextGateItem(state, 'b', new Set(['a', 'c']))).toBe('a');
     expect(gateProgress(state, 'a')).toEqual({ current: 2, total: 3 });
     expect(nextGateItem(state, 'a', new Set(['c']))).toBe('c');
     expect(gateProgress(state, 'c')).toEqual({ current: 3, total: 3 });
   });
 
-  it('마지막 항목을 완료하면 다음이 없다 (게이트 종료)', () => {
-    const { state } = startGate(initialGateState, ['b', 'a', 'c']);
+  it('마지막 항목을 완료하면 다음이 없다', () => {
+    const { state } = beginGate(['b', 'a', 'c']);
     expect(nextGateItem(state, 'c', new Set())).toBeNull();
   });
 
   it('그 사이 다른 곳에서 입력·삭제돼 더는 pending이 아닌 항목은 건너뛴다', () => {
-    const { state } = startGate(initialGateState, ['b', 'a', 'c']);
+    const { state } = beginGate(['b', 'a', 'c']);
     expect(nextGateItem(state, 'b', new Set(['c']))).toBe('c');
   });
 
-  it('pending이 없으면 게이트를 보여 주지 않는다', () => {
-    const { first } = startGate(initialGateState, []);
-    expect(first).toBeNull();
+  it('pending이 없으면 시작할 항목이 없다', () => {
+    expect(beginGate([]).first).toBeNull();
   });
 
-  it('한 세션에 한 번만 판정한다 — 보관함으로 돌아와도 다시 띄우지 않는다', () => {
-    const once = startGate(initialGateState, ['b']);
-    expect(startGate(once.state, ['b']).first).toBeNull();
-  });
-
-  it("'나중에 하기' 후에는 이번 세션 동안 게이트가 해제된다 (진행 표시·다음 이동 없음)", () => {
-    const { state } = startGate(initialGateState, ['b', 'a']);
-    const dismissed = dismissGate(state);
-    expect(startGate(dismissed, ['b', 'a']).first).toBeNull();
-    expect(nextGateItem(dismissed, 'b', new Set(['a']))).toBeNull();
+  it("'나중에 하기' 뒤에는 진행 표시·다음 이동이 없다", () => {
+    const dismissed = dismissGate(beginGate(['b', 'a']).state);
     expect(gateProgress(dismissed, 'b')).toBeNull();
+    expect(nextGateItem(dismissed, 'b', new Set(['a']))).toBeNull();
   });
 
-  it('공유로 들어온 세션은 게이트를 띄우지 않는다', () => {
-    expect(startGate(skipGate(initialGateState), ['b']).first).toBeNull();
-  });
-
-  it('게이트 대상이 아닌 항목(카드 탭 등)에는 진행 표시가 없다', () => {
-    const { state } = startGate(initialGateState, ['b']);
-    expect(gateProgress(state, 'zzz')).toBeNull();
-    expect(nextGateItem(state, 'zzz', new Set(['b']))).toBeNull();
+  it('차례 입력 밖의 항목(카드 탭 등)에는 진행 표시가 없다', () => {
+    expect(gateProgress(initialGateState, 'b')).toBeNull();
+    expect(gateProgress(beginGate(['b']).state, 'z')).toBeNull();
   });
 });
 
 describe('ITEM-03 세션 상태 (useInputGate / inputGate)', () => {
   beforeEach(() => useInputGate.setState(initialGateState, true));
 
-  it('start: 판정 결과가 세션 상태에 남아 S-INPUT 진행 표시에 쓰인다', () => {
-    expect(inputGate.start(['b', 'a'])).toBe('b');
-    expect(useInputGate.getState()).toEqual({ evaluated: true, dismissed: false, queue: ['b', 'a'] });
+  it('begin: 순서가 세션 상태에 남아 S-INPUT 진행 표시에 쓰인다', () => {
+    expect(inputGate.begin(['b', 'a'])).toBe('b');
     expect(gateProgress(useInputGate.getState(), 'a')).toEqual({ current: 2, total: 2 });
   });
 
-  it("dismiss('나중에 하기') 뒤에는 같은 세션에서 다시 판정해도 띄우지 않는다", () => {
-    inputGate.start(['b']);
+  it("'나중에 하기' 뒤에도 배너로 다시 시작할 수 있다 (그때의 pending 순서로)", () => {
+    inputGate.begin(['b', 'a']);
     inputGate.dismiss();
-    expect(useInputGate.getState().dismissed).toBe(true);
-    expect(inputGate.start(['b'])).toBeNull();
-  });
-
-  it('skip(공유로 들어온 세션) 뒤에는 게이트를 띄우지 않는다', () => {
-    inputGate.skip();
-    expect(inputGate.start(['b'])).toBeNull();
-  });
-
-  it("다음 콜드 스타트(앱을 새로 열어 모듈을 다시 불러옴)에는 '나중에 하기'를 눌렀어도 다시 표시된다", () => {
-    inputGate.start(['b']);
-    inputGate.dismiss();
-    expect(useInputGate.getState().dismissed).toBe(true);
-
-    jest.isolateModules(() => {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const fresh = require('../input-gate') as typeof import('../input-gate');
-      expect(fresh.useInputGate.getState()).toEqual(initialGateState);
-      expect(fresh.inputGate.start(['b'])).toBe('b');
-    });
+    expect(useInputGate.getState().queue).toEqual([]);
+    expect(inputGate.begin(['a'])).toBe('a');
   });
 });
 
-describe('ITEM-03 보관함 진입 판정 (planHomeEntry)', () => {
-  it('AUTH-03: 로그인 전에 받아 둔 공유가 있으면 게이트보다 먼저 /share로, 이번 세션 게이트는 끈다', () => {
-    const r = planHomeEntry({ hasStash: true, ready: true, pendingIds: ['b'], gate: initialGateState });
-    expect(r.go).toEqual({ type: 'share' });
-    expect(startGate(r.gate, ['b']).first).toBeNull();
+describe('ITEM-03 웹 대체: 보관함 진입 (planHomeEntry)', () => {
+  it('제목 없는 항목이 있어도 자동으로 S-INPUT으로 옮기지 않는다 (로그인 직후·새로고침 포함)', () => {
+    expect(planHomeEntry({ hasStash: false })).toEqual({ go: null });
   });
 
-  it('서버 목록·대기열이 준비되기 전에는 판정하지 않는다 (상태도 그대로 → 준비 뒤 판정)', () => {
-    const r = planHomeEntry({ hasStash: false, ready: false, pendingIds: [], gate: initialGateState });
-    expect(r).toEqual({ go: null, gate: initialGateState });
-    const later = planHomeEntry({ hasStash: false, ready: true, pendingIds: ['b', 'a'], gate: r.gate });
-    expect(later.go).toEqual({ type: 'input', id: 'b' });
-  });
-
-  it('준비됐고 pending이 있으면 첫 항목의 S-INPUT으로', () => {
-    const r = planHomeEntry({ hasStash: false, ready: true, pendingIds: ['b', 'a'], gate: initialGateState });
-    expect(r.go).toEqual({ type: 'input', id: 'b' });
-    expect(r.gate.queue).toEqual(['b', 'a']);
-  });
-
-  it('준비됐고 pending이 없으면 이동 없음, 이번 세션 판정은 끝', () => {
-    const r = planHomeEntry({ hasStash: false, ready: true, pendingIds: [], gate: initialGateState });
-    expect(r.go).toBeNull();
-    expect(planHomeEntry({ hasStash: false, ready: true, pendingIds: ['new'], gate: r.gate }).go).toBeNull();
+  it('AUTH-03: 로그인 전에 받아 둔 공유가 있으면 /share로', () => {
+    expect(planHomeEntry({ hasStash: true })).toEqual({ go: { type: 'share' } });
   });
 });
 
 describe('S-INPUT 나가기 (inputExit)', () => {
-  const gate = startGate(initialGateState, ['b', 'a']).state;
+  const gate = beginGate(['b', 'a']).state;
   const exit = (via: 'gate' | 'share' | 'card', action: 'complete' | 'later', currentId = 'b', stillPending = new Set(['a'])) =>
     inputExit({ via, action, gate, currentId, stillPending });
 
