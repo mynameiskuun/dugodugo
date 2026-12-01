@@ -15,6 +15,7 @@ SNS 저장 게시물 통합 보관·공유 앱. **요구사항의 원본은 `doc
 - 요구사항 ID(`SHARE-01` 등)를 커밋 메시지·테스트 이름에 사용. 수용 기준(AC)을 만족하는 테스트를 함께 작성.
 - 구현 대상은 P0. 마일스톤 순서는 PRD 14장(M0~M9).
 - 권한은 서버 RLS로 강제. 클라이언트 숨김만으로 처리하지 않는다.
+- 새 테이블·함수는 같은 마이그레이션에서 `grant`를 명시한다 (Supabase 새 기본값: 자동 권한 없음, 로컬도 동일하게 맞춤). `supabase/tests/008_table_grants.test.sql`도 함께 갱신.
 
 ## 브랜치 규칙 (상세: `docs/deploy-staging.md` 0장)
 - 흐름: **`dev`에서 기능 브랜치(`feat/…`, `fix/…`, `chore/…`) 생성 → PR로 `dev` merge → 스테이징에서 확인 → `dev`→`main` PR로 최종 merge**.
