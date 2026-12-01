@@ -16,9 +16,13 @@ import { markItemViewed, useMarkViewedOnOpen } from '@/features/items/resurface'
 import { Thumbnail } from '@/features/preview/components/thumbnail';
 import { LinkConnect } from '@/features/clipboard/components/link-connect';
 import { parseShareNote, SHARE_NOTE_TEXT } from '@/features/share/share-images';
+import { AddToNote } from '@/features/notes/components/add-to-note';
+import { refreshNote, useMyNotes } from '@/features/notes/notes-api';
+import { addFromItem, NoteActionError } from '@/features/notes/notes-request';
 import { ItemShots } from '@/features/shots/components/item-shots';
 import { firstShots, useShots, useShotUris } from '@/features/shots/shots-api';
 import { useTheme } from '@/hooks/use-theme';
+import { useOfflineQueue } from '@/lib/offline-queue/sync';
 import { supabase } from '@/lib/supabase/client';
 
 /** S-DETAIL: 상세, RESURF-02 본 시각 기록, RECORD-01 완료 토글, ITEM-07 삭제(확인 시트), ITEM-08 원본 열기(웹: 새 탭) */
@@ -35,6 +39,9 @@ export default function ItemDetailScreen() {
   // RESURF-02: 상세를 열면 본 시각 기록 → "다시 볼 때가 됐어요"에서 빠진다 (항목마다 화면을 열 때 한 번)
   const qc = useQueryClient();
   useMarkViewedOnOpen(userId, id, !!item, (uid, itemId) => markItemViewed(supabase, qc, uid, itemId, new Date()));
+  // NOTE-05 (2) 공유 노트에 담기 — 서버에 올라간 아이템만 원본으로 담을 수 있다(RLS가 원본 소유를 확인)
+  const notes = useMyNotes(userId);
+  const uploading = useOfflineQueue((s) => s.ops.some((o) => o.id === id && o.kind === 'create'));
 
   if (!item || !userId) {
     return (
@@ -99,6 +106,22 @@ export default function ItemDetailScreen() {
 
         {/* SHOT-01 상세에서도 추가·삭제 */}
         <ItemShots userId={userId} itemId={item.id} />
+
+        <AddToNote
+          hasTitle={!!item.title}
+          notes={notes.data}
+          loading={notes.isLoading}
+          onPick={async (noteId) => {
+            if (uploading) return 'not_uploaded';
+            try {
+              await addFromItem(supabase, userId, noteId, { id: item.id, title: item.title!, url: item.url, platform: item.platform, category_name: categoryName });
+              void refreshNote(qc, noteId, userId);
+              return null;
+            } catch (e) {
+              return e instanceof NoteActionError ? e.reason : 'failed';
+            }
+          }}
+        />
 
         {item.memo ? (
           <View style={[styles.row, { backgroundColor: theme.backgroundElement }]}>

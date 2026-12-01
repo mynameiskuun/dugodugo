@@ -88,8 +88,8 @@ select is_empty(
 select set_eq(
   $$select p.proname::text from pg_proc p
     where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'EXECUTE')$$,
-  array['is_note_member','is_note_owner','note_id_of_item','shares_note_with','merge_items','reorder_categories','search'],
-  'GRANT authenticated: RLS 헬퍼 + merge_items(CLIP-03)·reorder_categories(CAT-02)·search(SEARCH) RPC만 실행 가능 (트리거 함수는 API로 호출 불가)'
+  array['is_note_member','is_note_owner','note_id_of_item','shares_note_with','merge_items','reorder_categories','search','create_invite','invite_info','accept_invite','update_note_memo','transfer_ownership','my_notes'],
+  'GRANT authenticated: RLS 헬퍼 + merge_items(CLIP-03)·reorder_categories(CAT-02)·search(SEARCH)·노트 RPC(M7) 만 실행 가능 (트리거 함수는 API로 호출 불가)'
 );
 select is_empty(
   $$select p.proname from pg_proc p

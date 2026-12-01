@@ -401,7 +401,20 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "is_note_member":
+            "accept_invite":
+{ Args: { "token": string }; Returns: string
+                           },
+"create_invite":
+{ Args: { "note_id": string }; Returns: {
+              "expires_at": string,"token": string
+            }[]
+                           },
+"invite_info":
+{ Args: { "token": string }; Returns: {
+              "member_count": number,"note_id": string,"note_title": string,"owner_name": string,"status": string
+            }[]
+                           },
+"is_note_member":
 { Args: { "p_note_id": string }; Returns: boolean
                            },
 "is_note_owner":
@@ -435,6 +448,14 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"my_notes":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "id": string,"item_count": number,"last_activity": Json,"last_activity_at": string,"member_count": number,"members": Json,"my_role": string,"title": string
+            }[]
+                           },
+"note_activity_log":
+{ Args: { "p_actor": string,"p_note_id": string,"p_payload": Json,"p_type": string }; Returns: undefined
+                           },
 "note_id_of_item":
 { Args: { "p_note_item_id": string }; Returns: string
                            },
@@ -448,6 +469,14 @@ isOneToOne: false
                            },
 "shares_note_with":
 { Args: { "p_user_id": string }; Returns: boolean
+                           },
+"transfer_ownership":
+{ Args: { "new_owner_id": string,"note_id": string }; Returns: undefined
+                           },
+"update_note_memo":
+{ Args: { "base_updated_at": string,"memo": string,"note_id": string }; Returns: {
+              "conflict": boolean,"previous_by_name": string,"saved_at": string,"saved_by": string,"saved_by_name": string,"saved_memo": string
+            }[]
                            }
           }
           Enums: {

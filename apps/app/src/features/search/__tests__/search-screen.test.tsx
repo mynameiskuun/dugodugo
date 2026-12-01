@@ -1,6 +1,6 @@
 /**
  * S-SEARCH 화면 연결 (app/(tabs)/search.tsx). 기대값: SEARCH-04 "입력 디바운스 250ms"(입력 중에는 요청하지 않음),
- * SEARCH-01 "1글자 이상", 결과를 누르면 내 항목은 상세로·공유 노트 결과는 공유 노트 탭으로(노트 상세는 M7).
+ * SEARCH-01 "1글자 이상", 결과를 누르면 내 항목은 상세로·공유 노트 결과는 그 노트(항목) 화면으로(M7).
  * 서버 경계(searchPage)만 메모리 구현으로 바꾸고, 보낸 요청과 이동한 화면을 단언한다.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -82,10 +82,11 @@ describe('SEARCH-04 S-SEARCH 디바운스 연결', () => {
 });
 
 describe('SEARCH-02 결과 누르기', () => {
-  it('내 항목은 상세로, 공유 노트 결과는 공유 노트 탭으로', async () => {
+  it('내 항목은 상세로, 공유 노트 항목 결과는 그 노트 항목 화면으로(M7)', async () => {
     mockState.rows = [
       row({ id: 'i1', title: '성수 소금빵' }),
       row({ kind: 'note_item', id: 'ni1', title: '소금빵 투어', matched_field: 'note_item_title', note_id: 'n1', note_title: '제주 3박 4일' }),
+      row({ kind: 'note', id: 'n2', title: '소금빵 지도', matched_field: 'note_title', note_id: 'n2', note_title: '소금빵 지도' }),
     ];
     await renderScreen();
     await fireEvent.changeText(screen.getByLabelText('검색어'), '소금빵');
@@ -93,6 +94,7 @@ describe('SEARCH-02 결과 누르기', () => {
     // 요청 결과가 화면에 그려질 때까지 기다린다
     await fireEvent.press(await screen.findByRole('button', { name: '성수 소금빵, 제목에서 일치' }));
     await fireEvent.press(screen.getByRole('button', { name: '소금빵 투어, 공유 노트 · 제주 3박 4일 · 항목 제목에서 일치' }));
-    expect(mockState.nav).toEqual(['/items/[id]?id=i1', '/notes']);
+    await fireEvent.press(screen.getByRole('button', { name: '소금빵 지도, 공유 노트 · 소금빵 지도 · 노트 제목에서 일치' }));
+    expect(mockState.nav).toEqual(['/items/[id]?id=i1', '/notes/[id]/items/[itemId]?id=n1&itemId=ni1', '/notes/[id]?id=n2']);
   });
 });

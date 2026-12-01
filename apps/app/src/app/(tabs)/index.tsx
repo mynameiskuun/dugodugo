@@ -20,6 +20,7 @@ import { resurfaceItems, showResurface } from '@/features/items/resurface';
 import { ClipBanner } from '@/features/clipboard/components/clip-banner';
 import { MergeBanner } from '@/features/merge/components/merge-banner';
 import { useMergeSuggestion } from '@/features/merge/use-merge-suggestion';
+import { clearStashedInvite, readStashedInvite } from '@/features/notes/pending-invite';
 import { readStashedShare } from '@/features/share/pending-share';
 import { useShotPicker } from '@/features/shots/components/shot-picker';
 import { addShotsMessage } from '@/features/shots/shot-limits';
@@ -77,8 +78,13 @@ export default function HomeScreen() {
       gate: useInputGate.getState(),
     });
     useInputGate.setState(gate, true);
+    // NOTE-02: 로그인 전에 연 초대 링크가 있으면 초대 화면으로 (받은 공유가 먼저, 입력 게이트보다 먼저)
+    const invite = ready && go?.type !== 'share' ? readStashedInvite() : null;
     if (go?.type === 'share') router.replace('/share');
-    else if (go?.type === 'input') router.push({ pathname: '/items/[id]/input', params: { id: go.id, via: 'gate' } });
+    else if (invite) {
+      clearStashedInvite();
+      router.push({ pathname: '/invite/[token]', params: { token: invite } });
+    } else if (go?.type === 'input') router.push({ pathname: '/items/[id]/input', params: { id: go.id, via: 'gate' } });
     // 판정은 세션당 한 번(게이트 상태가 보장) — 목록이 준비된 시점의 값으로 정한다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
