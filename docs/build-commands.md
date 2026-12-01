@@ -16,6 +16,7 @@ pnpm env:lan         # 같은 Wi-Fi 휴대폰용: Supabase URL을 PC의 사설�
 pnpm db:reset        # DB 초기화 + 마이그레이션 + supabase/seed.sql(테스트 계정)
 pnpm db:test         # pgTAP
 pnpm test:integration  # 실제 로컬 API·RLS로 대기열 전송 검증 (Jest)
+pnpm test:perf         # 성능 측정 (SEARCH-04 검색 5,000개 300ms) — 통합 테스트와 따로
 pnpm db:stop
 ```
 

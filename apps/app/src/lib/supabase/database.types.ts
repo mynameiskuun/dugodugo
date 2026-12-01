@@ -441,6 +441,11 @@ isOneToOne: false
 "reorder_categories":
 { Args: { "ids": (string)[] }; Returns: undefined
                            },
+"search":
+{ Args: { "category_id"?: string,"done_only"?: boolean,"has_reminder"?: boolean,"limit"?: number,"offset"?: number,"q": string }; Returns: {
+              "created_at": string,"id": string,"kind": string,"matched_field": string,"note_id": string,"note_title": string,"title": string
+            }[]
+                           },
 "shares_note_with":
 { Args: { "p_user_id": string }; Returns: boolean
                            }

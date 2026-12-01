@@ -18,10 +18,14 @@ export type Item = Pick<
   | 'created_at'
   | 'og_image_url'
   | 'og_title_suggestion'
-> & { status: 'pending' | 'ready' };
+> & {
+  status: 'pending' | 'ready';
+  /** RESURF-01·02. 서버 행에만 있다 (기기에만 있는 새 항목은 없음 = 방금 본 것으로 친다) */
+  last_viewed_at?: string | null;
+};
 
 export const ITEM_COLUMNS =
-  'id, url, url_raw, platform, is_closed, title, category_id, memo, is_done, done_at, status, created_at, og_image_url, og_title_suggestion' as const;
+  'id, url, url_raw, platform, is_closed, title, category_id, memo, is_done, done_at, status, created_at, og_image_url, og_title_suggestion, last_viewed_at' as const;
 
 /** 생성 요청 본문. id는 클라이언트가 만든 UUID (SHARE-07 멱등). user_id는 서버 기본값(auth.uid()) */
 export type ItemCreate = Pick<

@@ -63,7 +63,8 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "doctor": "expo-doctor",
-    "test:integration": "jest -c jest.integration.config.js"
+    "test:integration": "jest -c jest.integration.config.js",
+    "test:perf": "jest -c jest.perf.config.js"
   },
   "private": true,
   "jest": {
@@ -71,7 +72,8 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/e2e/",
-      "/__integration__/"
+      "/__integration__/",
+      "/__perf__/"
     ]
   }
 }

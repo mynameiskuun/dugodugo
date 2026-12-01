@@ -18,6 +18,7 @@
     "db:test": "supabase test db",
     "db:types": "supabase gen types typescript --local > apps/app/src/lib/supabase/database.types.ts",
     "test:integration": "pnpm --filter @moa/app test:integration",
+    "test:perf": "pnpm --filter @moa/app test:perf",
     "kakao:oidc": "node apps/app/scripts/setup-kakao-oidc.mjs"
   },
   "devDependencies": {
