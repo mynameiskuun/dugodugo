@@ -16,7 +16,7 @@ insert into public.items (id, user_id, title) values
   ('11111111-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000001', 'A 스크린샷'),
   ('11111111-0000-0000-0000-00000000000b', 'bbbbbbbb-0000-0000-0000-000000000002', 'B 아이템');
 insert into public.item_shots (id, item_id, storage_path, sort_order) values
-  ('55555555-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000002', 'a/x/s.jpg', 0);
+  ('55555555-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000001/11111111-0000-0000-0000-000000000002/55555555-0000-0000-0000-000000000001.jpg', 0); -- 경로 규칙: M5 item_shots_guard
 insert into public.reminders (id, item_id, user_id, type, every_days, next_fire_at) values
   ('66666666-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'repeat', 7, now() + interval '7 days');
 insert into public.dismissed_merges (user_id, link_item_id, shot_item_id) values
@@ -96,7 +96,7 @@ select is((select count(*) from public.categories where user_id = 'aaaaaaaa-0000
   'RLS(PRD 8장) categories: 타인 카테고리 수정 불가');
 select is((select count(*) from public.categories where user_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 7::bigint,
   'RLS(PRD 8장) categories: 타인 카테고리 삭제 불가');
-select is((select storage_path from public.item_shots where id = '55555555-0000-0000-0000-000000000001'), 'a/x/s.jpg',
+select is((select storage_path from public.item_shots where id = '55555555-0000-0000-0000-000000000001'), 'aaaaaaaa-0000-0000-0000-000000000001/11111111-0000-0000-0000-000000000002/55555555-0000-0000-0000-000000000001.jpg',
   'RLS(PRD 8장) item_shots: 타인 스크린샷 수정 불가');
 select is((select enabled from public.reminders where id = '66666666-0000-0000-0000-000000000001'), true,
   'RLS(PRD 8장) reminders: 타인 알림 수정 불가');
