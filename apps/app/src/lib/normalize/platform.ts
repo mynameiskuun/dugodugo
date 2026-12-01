@@ -9,8 +9,11 @@ export const OPEN_PLATFORMS = ['youtube', 'naver_blog', 'tistory', 'brunch', 'co
 export type ClosedPlatform = (typeof CLOSED_PLATFORMS)[number];
 export type Platform = ClosedPlatform | (typeof OPEN_PLATFORMS)[number];
 
-/** 플랫폼별 도메인. 호스트가 도메인과 같거나 `.도메인`으로 끝나면 일치 */
-const DOMAINS: readonly [Platform, readonly string[]][] = [
+/**
+ * 플랫폼별 도메인. 호스트가 도메인과 같거나 `.도메인`으로 끝나면 일치.
+ * 폐쇄형 도메인은 서버 `supabase/functions/_shared/open-metadata.ts`의 CLOSED_DOMAINS와 같아야 한다(RULE-01, 테스트로 검사).
+ */
+export const DOMAINS: readonly [Platform, readonly string[]][] = [
   ['instagram', ['instagram.com', 'instagr.am']],
   ['threads', ['threads.net', 'threads.com']],
   ['facebook', ['facebook.com', 'fb.com', 'fb.watch', 'fb.me']],
@@ -59,8 +62,11 @@ export function detectPlatform(url: string): { platform: Platform; isClosed: boo
 /**
  * NORM-03 단축 링크 해제 방식 (web-mvp.md NORM-03).
  * - `none`: 단축 링크가 아니거나, youtu.be처럼 네트워크 없이 정규화할 수 있음
- * - `server`: 개방형 단축 링크 — Edge Function에서 리다이렉트 해제 허용 (허용 목록 방식)
- * - `device`: 폐쇄형 단축 링크 — 서버 요청 금지(RULE-01). 네이티브 앱에서만 기기가 해제, 웹은 원본 유지
+ * - `server`: 개방형 단축 링크 — 서버 요청 허용 대상 (허용 목록 방식)
+ * - `device`: 폐쇄형 단축 링크 — 서버 요청 금지(RULE-01)
+ *
+ * **결정(2026-12-01, web-mvp W-1): 단축 링크는 플랫폼과 무관하게 해제하지 않고 받은 주소 그대로 저장한다.**
+ * 같은 게시물인지는 사용자가 썸네일을 보고 판단한다. 개방형 단축 링크도 미리보기 조회 때만 서버가 리다이렉트를 따라간다.
  */
 export type ShortLinkResolution = 'none' | 'server' | 'device';
 

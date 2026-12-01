@@ -14,8 +14,8 @@
 | SHARE-02 (Android 공유) | `ACTION_SEND` Activity | **PWA Web Share Target** (`manifest.share_target` → `/share`). 설치된 PWA에서만 동작 | 텍스트·링크(GET)는 M3. **이미지 공유(POST multipart, 서비스 워커 처리)는 M5에서 SHOT과 함께** (2026-12-01 결정) |
 | SHARE-03/05/06 | 확장 폼, 로컬 알림, `finish()` 복귀 | `/share` 화면에서 바로 입력(S-INPUT). 원래 앱 복귀는 브라우저 동작에 맡김 | |
 | SHARE-07 오프라인 | expo-sqlite 대기열 | IndexedDB 대기열 (M2) | |
-| NORM-03 단축 링크 해제 | 기기 HTTP 요청 | **브라우저는 CORS로 리다이렉트 추적 불가** → 해제하지 않고 원본 저장, 정규화는 가능한 범위만. 개방형 단축 링크(`youtu.be`, `naver.me` 등)는 Edge Function에서 해제 허용, **폐쇄형(`vm.tiktok.com` 등)은 해제하지 않음**(RULE-01) | 오픈 이슈 W-1 |
-| PREVIEW-02 기기 미리보기 | LPMetadataProvider / OkHttp | **불가(CORS)**. 폐쇄형은 플랫폼 블록 + 사용자 스크린샷만 | RULE-01·03 준수를 위해 서버 프록시 금지 |
+| NORM-03 단축 링크 해제 | 기기 HTTP 요청 | **해제하지 않는다 — 플랫폼 무관, 받은 주소 그대로 저장** (2026-12-01 결정). 같은 게시물인지는 사용자가 썸네일을 보고 판단한다. 개방형 단축 링크(`naver.me` 등)는 **미리보기 조회 때만** Edge Function이 리다이렉트를 따라가고 저장 주소는 바꾸지 않는다. 폐쇄형(`vm.tiktok.com` 등)은 요청 자체를 하지 않음(RULE-01) | 오픈 이슈 W-1 |
+| PREVIEW-02 기기 미리보기 | LPMetadataProvider / OkHttp | **불가(CORS)**. 폐쇄형은 플랫폼 블록 + 사용자 스크린샷만. 200MB 기기 캐시도 웹은 해당 없음(og 이미지는 브라우저 HTTP 캐시) | RULE-01·03 준수를 위해 서버 프록시 금지. 네이티브 자리는 `features/preview/device-preview.ts`(빈 구현) |
 | SHOT-02 사진 선택기 | PHPicker / Photo Picker | `<input type="file" accept="image/*" multiple>` | RULE-07 준수 (자동 캡처 없음) |
 | SHOT-04 OCR | Vision / ML Kit | **브라우저 OCR (Tesseract.js, kor+eng)**. 웹 워커에서 실행 | 서버 OCR 금지(RULE-05) 유지. 속도·정확도는 네이티브보다 낮음 |
 | CLIP-01 클립보드 감지 | 포그라운드 진입 시 자동 감지 | 자동 감지 불가(권한 팝업) → 보관함 상단 **[붙여넣기] 버튼** | |
@@ -70,11 +70,32 @@
 7. 비행기 모드에서 공유 → S-INPUT 완료 → 연결 복구 후 업로드(중복 없음).
 8. iPhone Safari: 링크 복사 → `+ 링크 추가` → [붙여넣기] → 저장(같은 링크면 중복 안내).
 
+## 2-3. M4 구현 메모 (2026-12-01)
+
+| 항목 | 결정·구현 |
+| --- | --- |
+| PREVIEW-01 서버 og 조회 | Edge Function `fetch_open_metadata`(`supabase/functions/`). 입력 `{url}` → `{title, image_url, site_name}` 또는 `{skipped:true, reason}`. **og 태그만**(없으면 `<title>`), oEmbed 미사용(RULE-02). 실패해도 예외 없이 빈 값 + `failed`(timeout·network·http·not_html·redirects·login) |
+| PREVIEW-03 로그인 페이지 | 최종 페이지가 로그인 화면이면(로그인 전용 호스트 `nid.naver.com`·`accounts.google.com` 등, `login.`·`accounts.` 등으로 시작하는 호스트, `/login`·`/signin` 경로) `failed:login` → 제안·썸네일로 쓰지 않고 블록. 회원 전용 카페 글이 로그인 화면으로 넘어가는 경우 대비 |
+| RULE-01 | 폐쇄형 도메인이면 **요청하지 않고** `skipped:closed`. 리다이렉트는 `redirect:'manual'`로 직접 따라가며 **매 단계** 폐쇄형·내부 주소를 다시 검사(개방형 단축 링크 → instagram이면 그 앞에서 멈춤). 앱도 폐쇄형이면 부르지 않는다(이중 방어). 폐쇄형 도메인 목록은 앱 `platform.ts`와 같아야 하며 테스트가 검사 |
+| 제한 | 전체 5초(PRD 9장), 최대 리다이렉트 5번, 본문은 `</head>`까지(최대 2MB — YouTube는 og 태그가 약 0.9MB 지점), http(s)·기본 포트·공인 주소만(localhost·사설·링크 로컬·메타데이터 IP·IPv6 리터럴 차단). User-Agent는 위장하지 않음(`MoaLinkPreview/1.0`). charset은 Content-Type → `<meta charset>`(EUC-KR 대응) |
+| 호출 권한 | 로그인한 사용자만. **`verify_jwt`만으로는 부족** — 새 API 키 체계에서는 publishable key나 legacy anon JWT로 부른 요청도 게이트웨이를 통과한다 → 함수 안에서 Auth 서버(`/auth/v1/user`)로 사용자 확인, 아니면 401 `UNAUTHORIZED`. 함수 환경변수(`SUPABASE_URL`·`SUPABASE_ANON_KEY`)가 없으면 500 `SERVER_MISCONFIGURED`(401과 구분) |
+| 로그 (M4 완료 기준 근거) | 실제로 나간 요청마다 `{"fn","request":<호스트>,"blocked"}` 한 줄(`guardedFetch` 래퍼) + 호출마다 `{"fn","host","outcome"}`. 래퍼는 폐쇄형·내부 주소면 요청하지 않고 `blocked:true`를 남기는 마지막 방어선 → **스테이징 로그에서 폐쇄형 호스트의 `request` 줄이 0건이면 완료 기준 충족**(`blocked:true`가 보이면 버그). 실패 원인은 `console.error`, 오류 메시지 속 주소도 호스트로 바꿔 전체 주소는 남기지 않음 |
+| 앱 저장 | 루트 레이아웃이 og 값 없는 개방형 아이템을 최근 저장순으로 5개씩 순서대로 조회 → 결과를 **대기열 update**로 `og_image_url`·`og_title_suggestion`에 저장(업로드 전 새 아이템이면 생성 요청에 합쳐짐). 서버가 답하면 기기(`moa.ogAttempts`)에 기록해 7일간 다시 묻지 않음, 서버가 상대 사이트에 닿지 못한 일시 실패(timeout·network)는 1시간 뒤, 앱이 서버에 닿지 못하면(오프라인·401·5xx) 기록 없이 다음 기회에 |
+| 제목 제안 | S-INPUT 제목 칸이 비어 있고 사용자가 건드리지 않았으면 og 제목(60자에서 자름)을 채우고 "링크에서 가져온 제목이에요" 안내. [완료]를 눌러야 제목이 된다(DB `og_title_suggestion`은 제안값, 검색 색인 아님). 늦게 도착해도 칸을 안 건드렸으면 채움, 사용자가 입력·삭제했으면 덮지 않음 |
+| PREVIEW-05·03 썸네일 | 카드(64px)·상세(16:9)에 `pickThumbnail` 우선순위(스크린샷 M5 → 기기 미리보기 네이티브 → og 이미지 → 블록). 이미지 실패·10초 초과·폐쇄형·og 없음 → 플랫폼 색 블록 + 플랫폼명. 웹은 `<img referrerPolicy="no-referrer">`(모아 주소를 상대 사이트에 알리지 않고, 리퍼러로 외부 표시를 막는 이미지 서버 대응), 네이티브는 expo-image. 장식용이라 스크린리더에서 숨김 |
+| 단축 링크 | 해제하지 않음(위 NORM-03·W-1) |
+| 배포 | CI `staging-db` job이 dev push 때 `supabase functions deploy --use-api`(설정은 `config.toml` `[functions.fetch_open_metadata]`). 추가 secrets 없음 |
+| 알려진 한계 | 쿠팡 등 서버 요청을 막는 사이트는 `failed:http` → 블록(웹은 기기 미리보기 대체 불가). DNS 이름이 사설 IP로 풀리는 경우(DNS 리바인딩)는 막지 못함. 삭제된 YouTube 영상은 `<title>`이 "- YouTube"라 그대로 제안됨. 호출 횟수 제한(rate limit) 없음 — 로그인 사용자만 호출 가능. 로그인 화면 판별은 주소 패턴 기반(목록에 없는 사이트의 로그인 화면은 못 거름). 로컬에서 Edge Runtime 재시작 직후 YouTube 조회가 `network`로 몇 번 실패한 적 있음(원인 미확인, 일시 실패라 1시간 뒤 재시도) |
+| 로컬 개발 | 새 함수를 추가하면 `pnpm db:stop && pnpm db:start`(함수 목록은 시작 때 등록). 함수 코드를 고친 뒤 반영이 안 되면 `docker restart supabase_edge_runtime_moa` |
+| 테스트 | 핵심 로직 단위 테스트(가짜 fetch로 "어느 주소에 요청했는지" 단언: 폐쇄형 15종 요청 0건, 이름만 비슷한 개방형은 요청, 리다이렉트 중 폐쇄형·내부 주소, 전체 5초(리다이렉트 포함), 2MB·`</head>`, EUC-KR, SSRF 차단·허용 경계, 로그인 화면, 요청 감시 로그, UA 위장 금지), 실제 응답 fixture(`features/preview/__fixtures__`: YouTube 태그·브런치 head), 채우기 루프 `runBackfill`(실제 대기열 병합으로 결과 단언: 저장·7일/1시간 기록·retry 중단·취소 시 쓰지 않음·예외 격리·폐쇄형 이중 방어), 호출 결과 해석(400/401/5xx/연결 실패), 카드 썸네일 연결·웹 `<img>`, 로컬 Edge Runtime 통합 테스트(401 publishable·legacy anon, 405, 400·2048/2049, 존재하지 않는 도메인 → `failed:network` 응답 형식), pgTAP 010(`items_closed_no_og` 위반을 메시지로 확인·RLS), 썸네일 10초 경계, S-INPUT 제목 제안·우선순위. 외부 사이트 성공 경로는 인터넷 상태에 좌우돼 자동 테스트에서 제외 → 아래 수동 확인. 상세 화면 썸네일 연결·Deno 핸들러 타입 검사(`deno check`)는 자동화 안 됨 |
+
+**M4 수동 확인 (2026-12-01, 로컬)**: YouTube 공유 → S-INPUT 제목 칸에 og 제목(60자) 자동 입력 → [나중에 하기] 후 DB `status=pending`, `og_title_suggestion`·`og_image_url` 저장 확인. 보관함 카드에 YouTube 썸네일, og 없는 YouTube·Instagram은 블록. 상세 16:9 썸네일. 함수 로그: instagram `skipped:closed`, coupang `http`, youtube `ok`. 스테이징 배포 후 같은 확인 + Vercel 도메인에서 썸네일 표시 확인 필요.
+
 ## 3. 웹 MVP 오픈 이슈
 
 | # | 내용 | 결정 시점 |
 | --- | --- | --- |
-| W-1 | 폐쇄형 단축 링크(`vm.tiktok.com`)를 해제하지 못하면 같은 게시물이 다른 URL로 저장돼 SHARE-09 중복 감지가 약해짐. 허용 범위 확인 필요. **M1 구현 현황:** 폐쇄형 단축 링크(`vm/vt.tiktok.com`, `t.co`, `lnkd.in`, `fb.me`)는 원본 유지(`shortLinkResolution = 'device'`), 개방형 단축 링크는 허용 목록(`naver.me`, `link.coupang.com`, `bit.ly`, `han.gl`, `me2.do`)만 서버 해제 대상 — 해제 Edge Function은 M4. **결정(2026-11-30): 현행 유지.** 중복 감지는 정규화 URL 기준의 안내일 뿐 차단이 아니다. 같은 게시물도 URL이 바뀔 수 있으므로(단축 링크, 공유 ID 등) 완전한 중복 제거를 목표로 하지 않고, 저장 여부는 사용자가 판단한다([그래도 저장]). 폐쇄형 단축 링크를 해제하는 추가 장치는 만들지 않는다. | ~~M1~~ 종결 |
+| W-1 | **추가 결정(2026-12-01, M4): 단축 링크는 개방형도 해제하지 않는다 — 모든 플랫폼 동일 규칙.** 같은 링크인지는 사용자가 썸네일을 보고 판단. `shortLinkResolution`의 `server`는 저장 주소를 바꾸지 않는다(미리보기 조회 시 리다이렉트 추적만). 이하 이전 기록: 폐쇄형 단축 링크(`vm.tiktok.com`)를 해제하지 못하면 같은 게시물이 다른 URL로 저장돼 SHARE-09 중복 감지가 약해짐. 허용 범위 확인 필요. **M1 구현 현황:** 폐쇄형 단축 링크(`vm/vt.tiktok.com`, `t.co`, `lnkd.in`, `fb.me`)는 원본 유지(`shortLinkResolution = 'device'`), 개방형 단축 링크는 허용 목록(`naver.me`, `link.coupang.com`, `bit.ly`, `han.gl`, `me2.do`)만 서버 해제 대상 — 해제 Edge Function은 M4. **결정(2026-11-30): 현행 유지.** 중복 감지는 정규화 URL 기준의 안내일 뿐 차단이 아니다. 같은 게시물도 URL이 바뀔 수 있으므로(단축 링크, 공유 ID 등) 완전한 중복 제거를 목표로 하지 않고, 저장 여부는 사용자가 판단한다([그래도 저장]). 폐쇄형 단축 링크를 해제하는 추가 장치는 만들지 않는다. | ~~M1~~ 종결 |
 | W-2 | 웹 푸시를 못 받는 iPhone 사용자 비율 측정 → 이메일 알림 탭률과 비교 | 베타 |
 | W-3 | Tesseract.js 한국어 모델 용량(수 MB) 로딩 UX — 첫 스크린샷 추가 시 지연 로딩 | M5 |
 | W-4 | 웹 MVP 지표(PRD 2장) 중 "1인당 저장 출처 수"는 붙여넣기 마찰로 낮게 나올 수 있음 — 해석 시 감안 | 베타 |

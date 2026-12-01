@@ -122,12 +122,13 @@ Authentication → **URL Configuration**
 ## 6. 이후 운영
 
 - 새 마이그레이션은 dev에 merge되면 CI `staging-db` job이 앱·DB 테스트 통과 후 스테이징에 적용한다 (seed 제외). secrets가 없으면 건너뛰고 Actions에 notice를 남긴다.
+- Edge Function(`supabase/functions/*`, 예: M4 `fetch_open_metadata`)도 같은 job이 `supabase functions deploy --use-api`로 배포한다. 함수별 설정(`verify_jwt`)은 `supabase/config.toml`의 `[functions.<이름>]`. 배포 확인: 대시보드 Edge Functions → Logs에서 `{"fn":"fetch_open_metadata",…}` 줄(호스트·결과만 남김).
 - 로그인 직후 `42501 permission denied for table …` = 테이블 GRANT 누락. 2026-05-30 이후 만든 Supabase 프로젝트는 `public` 테이블에 자동 권한을 주지 않으므로(2026-10-30부터 기존 프로젝트도) 새 테이블·함수는 마이그레이션에서 `grant`를 명시한다 (`20261201100000_explicit_table_grants.sql` 참고).
 - 스테이징 DB에는 실제 계정이 쌓인다. 테스트 후 정리는 대시보드 Authentication → Users에서 삭제(프로필·아이템은 cascade 삭제).
 
 ## 7. GitHub 설정 (저장소 관리자)
 
-**Actions secrets** (Settings → Secrets and variables → Actions → New repository secret) — CI가 dev에서 스테이징 마이그레이션을 적용할 때 쓴다:
+**Actions secrets** (Settings → Secrets and variables → Actions → New repository secret) — CI가 dev에서 스테이징 마이그레이션·Edge Function을 적용할 때 쓴다:
 
 | 이름 | 값 | 얻는 곳 |
 | --- | --- | --- |

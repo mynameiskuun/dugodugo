@@ -23,6 +23,8 @@ export type ItemFormValues = {
 type Props = {
   withLink: boolean;
   initial?: { title?: string | null; categoryId?: string | null; memo?: string | null };
+  /** PREVIEW-01: 제목이 비어 있을 때 칸에 미리 채울 제안(개방형 og 제목). 사용자가 칸을 건드리면 더 바꾸지 않는다 */
+  titleSuggestion?: string | null;
   categories: Category[];
   submitLabel: string;
   onSubmit: (values: ItemFormValues) => void;
@@ -33,10 +35,13 @@ type Props = {
 };
 
 /** ITEM-01 입력 폼: 제목(1~60자, 비우면 pending), 카테고리(선택 1개), 메모(0~500자). 새 항목은 링크 붙여넣기 포함 */
-export function ItemForm({ withLink, initial, categories, submitLabel, onSubmit, header, footer }: Props) {
+export function ItemForm({ withLink, initial, titleSuggestion, categories, submitLabel, onSubmit, header, footer }: Props) {
   const theme = useTheme();
   const [linkText, setLinkText] = useState('');
-  const [title, setTitle] = useState(initial?.title ?? '');
+  // null = 아직 안 건드림 → 저장된 제목, 없으면 제안을 보여 준다. 제안이 나중에 도착해도 칸에 반영된다 (상태 복사 없음)
+  const [titleEdit, setTitleEdit] = useState<string | null>(null);
+  const usingSuggestion = titleEdit === null && !initial?.title && !!titleSuggestion;
+  const title = titleEdit ?? (initial?.title || titleSuggestion || '');
   const [categoryId, setCategoryId] = useState<string | null>(initial?.categoryId ?? null);
   const [memo, setMemo] = useState(initial?.memo ?? '');
   const [error, setError] = useState<string | null>(null);
@@ -102,12 +107,17 @@ export function ItemForm({ withLink, initial, categories, submitLabel, onSubmit,
         </View>
         <TextInput
           value={title}
-          onChangeText={setTitle}
+          onChangeText={setTitleEdit}
           placeholder="나중에 찾을 수 있게 제목을 붙여 주세요"
           placeholderTextColor={theme.textSecondary}
           accessibilityLabel="제목"
           style={inputStyle}
         />
+        {usingSuggestion ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            링크에서 가져온 제목이에요. 고쳐서 저장할 수 있어요
+          </ThemedText>
+        ) : null}
         <ThemedText type="small" themeColor="textSecondary">
           제목을 비우면 &apos;정보 입력 필요&apos;로 저장되고 검색되지 않아요
         </ThemedText>

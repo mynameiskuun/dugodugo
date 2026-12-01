@@ -43,6 +43,7 @@ describe('ITEM-05 배지 값 (badgeValue)', () => {
       done_at: null,
       created_at: '2026-12-01T00:00:00Z',
       og_image_url: null,
+      og_title_suggestion: null,
       status: 'pending',
     }));
     const titled: QueueOp = { opId: 'o', kind: 'update', id: 'a', userId: 'u', at: '2026-12-01T01:00:00Z', data: { title: '제목' } };

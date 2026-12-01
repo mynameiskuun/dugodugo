@@ -3,14 +3,14 @@
  * 저장·수정·삭제는 먼저 대기열에 쓰고(SHARE-03 "로컬 대기열에 먼저 쓰기") 화면은 대기열을 반영해 즉시 보여준다.
  * 같은 항목의 작업은 합쳐서 서버 요청 수를 줄인다. 생성 id는 클라이언트 UUID라 재전송해도 중복이 생기지 않는다.
  */
-import type { Item, ItemCreate, ItemPatch } from '@/features/items/types';
+import type { Item, ItemCreate, ItemPatch, MetaPatch } from '@/features/items/types';
 
 /** attempted: 한 번 이상 서버로 보낸 작업 (응답을 못 받았어도 서버에 반영됐을 수 있음) */
 type Base = { opId: string; id: string; userId: string; at: string; attempted?: boolean };
 export type QueueOp =
-  // 생성에는 업로드 전에 한 수정(완료 토글 포함)이 합쳐질 수 있다
-  | (Base & { kind: 'create'; data: ItemCreate & ItemPatch })
-  | (Base & { kind: 'update'; data: ItemPatch })
+  // 생성에는 업로드 전에 한 수정(완료 토글·미리보기 메타데이터 포함)이 합쳐질 수 있다
+  | (Base & { kind: 'create'; data: ItemCreate & ItemPatch & MetaPatch })
+  | (Base & { kind: 'update'; data: ItemPatch & MetaPatch })
   | (Base & { kind: 'delete' });
 
 const sameTarget = (a: QueueOp, b: QueueOp) => a.id === b.id && a.userId === b.userId;
@@ -63,7 +63,8 @@ export function applyOps(serverRows: readonly Item[], ops: readonly QueueOp[], u
         is_done: op.data.is_done ?? false,
         done_at: op.data.done_at ?? null,
         created_at: op.at,
-        og_image_url: null,
+        og_image_url: op.data.og_image_url ?? null,
+        og_title_suggestion: op.data.og_title_suggestion ?? null,
       });
     } else if (op.kind === 'update') {
       if (!current) continue;

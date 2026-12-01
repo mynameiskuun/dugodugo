@@ -48,7 +48,7 @@ jobs:
       - run: supabase db start
       - run: supabase test db
 
-  # dev에 반영된 마이그레이션을 Supabase 스테이징에 적용 (앱·DB 테스트 통과 후).
+  # dev에 반영된 마이그레이션·Edge Function을 Supabase 스테이징에 적용 (앱·DB 테스트 통과 후).
   # secrets(STAGING_PROJECT_REF, STAGING_DB_PASSWORD, SUPABASE_ACCESS_TOKEN)가 없으면 건너뛴다 — docs/deploy-staging.md
   # seed.sql(로컬 테스트 계정)은 적용하지 않는다.
   staging-db:
@@ -88,3 +88,7 @@ jobs:
       - name: Push migrations (no seed)
         if: steps.secrets.outputs.skip != 'true'
         run: supabase db push --yes --password "$SUPABASE_DB_PASSWORD"
+      # PREVIEW-01 fetch_open_metadata 등 supabase/functions/* 배포. verify_jwt 등 설정은 config.toml의 [functions.*]
+      - name: Deploy Edge Functions
+        if: steps.secrets.outputs.skip != 'true'
+        run: supabase functions deploy --project-ref "$STAGING_PROJECT_REF" --use-api

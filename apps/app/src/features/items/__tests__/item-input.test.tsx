@@ -94,6 +94,78 @@ describe('SHARE-06 S-INPUT 정보 입력 화면', () => {
   });
 });
 
+describe('PREVIEW-01 제목 초깃값 제안 (개방형 og 제목은 입력 칸의 초깃값으로만)', () => {
+  const openItem = {
+    ...closedItem,
+    url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    url_raw: 'https://youtu.be/dQw4w9WgXcQ',
+    platform: 'youtube',
+    is_closed: false,
+    memo: null,
+  };
+  const suggestion = 'Rick Astley - Never Gonna Give You Up';
+
+  it('제목 칸이 og 제목으로 채워지고 안내가 보인다', async () => {
+    await renderInput({ item: { ...openItem, og_title_suggestion: suggestion } });
+    expect(screen.getByLabelText('제목').props.value).toBe(suggestion);
+    expect(screen.getByText('링크에서 가져온 제목이에요. 고쳐서 저장할 수 있어요')).toBeOnTheScreen();
+  });
+
+  it('[완료]를 눌러야 제안이 제목이 된다', async () => {
+    const { completed } = await renderInput({ item: { ...openItem, og_title_suggestion: suggestion } });
+    await fireEvent.press(screen.getByRole('button', { name: '완료' }));
+    expect(completed.map((v) => v.title)).toEqual([suggestion]);
+  });
+
+  it('[나중에 하기]면 제안은 저장되지 않는다 (제목 없는 채 남음)', async () => {
+    const { completed, later } = await renderInput({ item: { ...openItem, og_title_suggestion: suggestion } });
+    await fireEvent.press(screen.getByRole('button', { name: '나중에 하기 (제목이 없으면 검색되지 않아요)' }));
+    expect(later()).toBe(1);
+    expect(completed).toEqual([]);
+  });
+
+  it('60자가 넘는 og 제목은 60자로 잘라 제안한다 (ITEM-01)', async () => {
+    await renderInput({ item: { ...openItem, og_title_suggestion: '가'.repeat(80) } });
+    expect(screen.getByLabelText('제목').props.value).toBe('가'.repeat(60));
+  });
+
+  it('제안이 화면을 연 뒤에 도착하면, 칸을 건드리지 않았을 때만 채운다', async () => {
+    const props = { categories, onComplete: () => {}, onLater: () => {} };
+    const { rerender } = await render(<ItemInput item={openItem} {...props} />);
+    expect(screen.getByLabelText('제목').props.value).toBe('');
+    await rerender(<ItemInput item={{ ...openItem, og_title_suggestion: suggestion }} {...props} />);
+    expect(screen.getByLabelText('제목').props.value).toBe(suggestion);
+  });
+
+  it('사용자가 먼저 입력했으면 늦게 도착한 제안이 덮어쓰지 않는다', async () => {
+    const props = { categories, onComplete: () => {}, onLater: () => {} };
+    const { rerender } = await render(<ItemInput item={openItem} {...props} />);
+    await fireEvent.changeText(screen.getByLabelText('제목'), '내가 쓴 제목');
+    await rerender(<ItemInput item={{ ...openItem, og_title_suggestion: suggestion }} {...props} />);
+    expect(screen.getByLabelText('제목').props.value).toBe('내가 쓴 제목');
+  });
+
+  it('제안을 지우고 완료하면 제목 없음(pending) 그대로 — 다시 채우지 않는다', async () => {
+    const { completed } = await renderInput({ item: { ...openItem, og_title_suggestion: suggestion } });
+    await fireEvent.changeText(screen.getByLabelText('제목'), '');
+    expect(screen.getByLabelText('제목').props.value).toBe('');
+    await fireEvent.press(screen.getByRole('button', { name: '완료' }));
+    expect(completed.map((v) => v.title)).toEqual([null]);
+  });
+
+  it('이미 저장된 제목이 있으면 제안보다 저장된 제목이 우선이고 안내도 없다', async () => {
+    await renderInput({ item: { ...openItem, title: '내 제목', og_title_suggestion: suggestion } });
+    expect(screen.getByLabelText('제목').props.value).toBe('내 제목');
+    expect(screen.queryByText(/링크에서 가져온 제목/)).toBeNull();
+  });
+
+  it('RULE-01: 폐쇄형에는 og 제목을 제안하지 않는다 (값이 섞여 들어와도)', async () => {
+    await renderInput({ item: { ...closedItem, og_title_suggestion: '섞여 들어온 값' } });
+    expect(screen.getByLabelText('제목').props.value).toBe('');
+    expect(screen.queryByText(/링크에서 가져온 제목/)).toBeNull();
+  });
+});
+
 describe('SHARE-09 중복 확인 시트', () => {
   async function renderDialog() {
     const chosen: string[] = [];

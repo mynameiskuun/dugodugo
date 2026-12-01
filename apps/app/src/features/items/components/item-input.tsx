@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { titleSuggestion } from '@/features/preview/open-metadata';
 import { useTheme } from '@/hooks/use-theme';
 
 import { platformLabel } from '../platform-label';
@@ -9,7 +10,8 @@ import type { Category, Item } from '../types';
 import { ItemForm, type ItemFormValues } from './item-form';
 
 type Props = {
-  item: Pick<Item, 'id' | 'url' | 'url_raw' | 'platform' | 'is_closed' | 'title' | 'category_id' | 'memo'>;
+  item: Pick<Item, 'id' | 'url' | 'url_raw' | 'platform' | 'is_closed' | 'title' | 'category_id' | 'memo'> &
+    Partial<Pick<Item, 'og_title_suggestion'>>;
   categories: Category[];
   /** ITEM-03 게이트 진행 표시 "1/3" */
   progress?: { current: number; total: number } | null;
@@ -67,6 +69,8 @@ export function ItemInput({ item, categories, progress, onComplete, onLater }: P
       key={item.id}
       withLink={false}
       initial={{ title: item.title, categoryId: item.category_id, memo: item.memo }}
+      // 폐쇄형에는 og 값이 없다(RULE-01, DB 제약). 개방형만 서버 og 제목을 초깃값으로 제안
+      titleSuggestion={item.is_closed ? null : titleSuggestion(item.og_title_suggestion)}
       categories={categories}
       submitLabel="완료"
       onSubmit={onComplete}
