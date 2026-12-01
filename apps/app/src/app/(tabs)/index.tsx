@@ -15,6 +15,9 @@ import { useHomeFilter } from '@/features/items/filter-store';
 import { pendingIdsOf, planHomeEntry, useInputGate } from '@/features/items/input-gate';
 import { STATUS_FILTERS, categoryChips, filterItems, pendingCount, resolveCategoryFilter } from '@/features/items/item-filters';
 import { useCategories, useItems } from '@/features/items/items-api';
+import { ClipBanner } from '@/features/clipboard/components/clip-banner';
+import { MergeBanner } from '@/features/merge/components/merge-banner';
+import { useMergeSuggestion } from '@/features/merge/use-merge-suggestion';
 import { readStashedShare } from '@/features/share/pending-share';
 import { useShotPicker } from '@/features/shots/components/shot-picker';
 import { addShotsMessage } from '@/features/shots/shot-limits';
@@ -40,7 +43,8 @@ export default function HomeScreen() {
   const dropped = useOfflineQueue((s) => s.dropped.filter((o) => o.userId === userId).length);
   const queueReady = useOfflineQueue((s) => s.hydrated);
   // PREVIEW-05 ① 카드 썸네일 = 아이템별 첫 스크린샷
-  const firsts = firstShots(useShots(userId));
+  const allShots = useShots(userId);
+  const firsts = firstShots(allShots);
   const shotUris = useShotUris(firsts);
   const firstShotUri = useMemo(() => new Map(firsts.map((s) => [s.item_id, shotUris[s.id]])), [firsts, shotUris]);
   // SHOT-05 스크린샷만으로 저장 → 제목 입력(S-INPUT)
@@ -58,6 +62,8 @@ export default function HomeScreen() {
 
   // 로그인 전에 받아 둔 공유가 있으면 먼저 저장한다 (AUTH-03 웹 대응). 아니면 ITEM-03 앱 실행 게이트
   const ready = !!userId && fetched && queueReady;
+  // CLIP-03 병합 제안
+  const merge = useMergeSuggestion(userId, items, allShots, ready);
   useEffect(() => {
     const { go, gate } = planHomeEntry({
       hasStash: !!readStashedShare(),
@@ -110,6 +116,11 @@ export default function HomeScreen() {
           <Pressable accessibilityRole="button" onPress={() => setShotMessage(null)} style={styles.banner}>
             <ThemedText type="small">{shotMessage} (닫기)</ThemedText>
           </Pressable>
+        ) : null}
+        {/* CLIP-01·02 웹: 버튼을 눌러야 클립보드를 읽는다 → 저장은 공유와 같은 흐름(중복 확인 → S-INPUT) */}
+        <ClipBanner onSave={(offer) => router.push({ pathname: '/share', params: { url: offer.link.url } })} />
+        {merge.pair ? (
+          <MergeBanner pair={merge.pair} busy={merge.busy} error={merge.error} onMerge={merge.merge} onDismiss={merge.dismiss} />
         ) : null}
         <PendingBanner count={pending} />
 

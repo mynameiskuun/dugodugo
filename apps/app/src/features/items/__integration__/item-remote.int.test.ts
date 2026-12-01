@@ -53,7 +53,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  for (const id of users) await admin.auth.admin.deleteUser(id);
+  for (const id of users) {
+    const { error } = await admin.auth.admin.deleteUser(id);
+    if (error) throw new Error(`테스트 사용자 삭제 실패(${id}): ${error.message}`); // 조용히 남지 않게
+  }
 });
 
 const createOp = (userId: string, over: Partial<Extract<QueueOp, { kind: 'create' }>['data']> = {}) => {
@@ -164,6 +167,23 @@ describe('SHARE-07 sendOp (실제 로컬 Supabase)', () => {
     expect(await sendOp(a.client, del)).toBe('ok');
     expect(await sendOp(a.client, del)).toBe('ok');
     expect(await row(op.id)).toEqual([]);
+  });
+
+  it('CLIP-04: 링크 없는 아이템에 링크를 연결하면 url·플랫폼·폐쇄형 여부가 서버에 반영된다, 다른 사용자는 못 바꾼다', async () => {
+    const op = createOp(a.id, { url: null, url_raw: null, platform: null, is_closed: false });
+    await sendOp(a.client, op);
+    const link = {
+      opId: randomUUID(),
+      kind: 'update',
+      id: op.id,
+      userId: a.id,
+      at: '',
+      data: { url: 'https://vm.tiktok.com/ZMabc/', url_raw: 'https://vm.tiktok.com/ZMabc/', platform: 'tiktok', is_closed: true },
+    } satisfies QueueOp;
+    expect(await sendOp(b.client, { ...link, userId: b.id })).toBe('ok'); // RLS: 0행
+    expect((await row(op.id))[0]).toMatchObject({ url: null, platform: null });
+    expect(await sendOp(a.client, link)).toBe('ok');
+    expect((await row(op.id))[0]).toMatchObject({ url: 'https://vm.tiktok.com/ZMabc/', platform: 'tiktok', is_closed: true });
   });
 
   it('부정: 다른 사용자는 A의 항목을 수정·삭제할 수 없다 (RLS)', async () => {
