@@ -234,6 +234,30 @@ S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리),
   - **낙관적 확인**: 파일을 복사한 장 목록을 RPC에 넘겨 서버가 같은지 확인한다(다르면 거부) — JPA `@Version`처럼 "내가 본 상태 그대로일 때만" 반영.
 - **security invoker vs definer**(결함 수정에서 배운 것): invoker 함수는 **호출한 역할의 권한**으로 돈다. 사용자 삭제 연쇄는 Auth 전용 역할(`supabase_auth_admin`)로 돌아 `items` 권한이 없어 트리거가 실패했다. definer는 함수 소유자 권한으로 돈다(Java의 `doPrivileged`와 비슷) — 그래서 계산 범위를 좁게(바뀐 행의 아이템 합본만) 유지해야 안전하다.
 
+### UI 정리 · 링크+스크린샷 저장 · 마이페이지 CAT-02 (M6 전)
+
+```
+[홈 레이아웃] SafeAreaView(flex 1, 세로)
+  ├ View top (flexShrink 0)  헤더(MOA·버튼) · 배너 · 칩 · 상태 탭   ← 줄어들지 않음
+  └ FlatList (flex 1)        남은 높이만 차지, 그 안에서 스크롤      app/(tabs)/index.tsx
+[링크 추가] 사진 선택 → 초안(기기 메모리, blob: 미리보기)            features/shots/draft-shots.ts, components/draft-shot-strip.tsx
+  [저장] → createItem(대기열) → addShots(1600px JPEG, 대기열)        features/items/new-item-save.ts
+  [기존 항목 열기] → 고른 장은 기존 항목에 (서버 장 수 다시 읽고 10장 안에서)
+[카테고리 관리] /categories → supabase.from('categories').insert/update/delete, rpc('reorder_categories')
+  서버: check(1~10자·공백) · unique(중복) · before insert 트리거(30개·맨 뒤 순서) · FK on delete set null(미분류)
+```
+
+- **flex 레이아웃 = Swing `BorderLayout`의 CENTER 같은 것**: 세로 방향 부모 안에서 `flex: 1`인 자식이 "남은 높이"를 가져가고, 나머지는 자기 내용 높이만 쓴다. 목록에 `flex: 1`이 없으면 목록이 내용 높이(카드 34개)만큼 커지려 하고, 브라우저는 형제들을 줄여(`flexShrink`) 맞추려다 칩 줄이 눌렸다. 그래서 "목록만 `flex: 1`, 위 영역은 `flexShrink: 0`"이 정답. 화면이 깨질 때는 개발자 도구에서 요소 높이를 직접 재 보면 원인이 바로 보인다(이번에 칩 줄 36px → 17px).
+- **`Link asChild`**: expo-router의 `Link`는 웹에서 `<a>`(글자 요소)로 그려져 높이·정렬 스타일이 안 먹는다. `asChild`를 주면 링크 동작만 자식(`Pressable` = div)에 입힌다 — 버튼 모양은 자식이, 이동은 Link가. 주의: 이때 자식에 **스타일 배열**을 주면 오류가 나므로 `StyleSheet.flatten`으로 하나로 편다(`app/settings.tsx`).
+- **저장 전 데이터는 화면 상태로만**: 아직 아이템이 없으니 스크린샷을 대기열에 넣을 수 없다. 고른 파일(Blob)을 React 상태로 들고 있다가, 저장 버튼에서 "아이템 생성 → 스크린샷 붙이기"를 차례로 한다. 미리보기용 `URL.createObjectURL`은 메모리를 잡으므로 목록이 바뀌거나 화면을 떠날 때 `revokeObjectURL`로 푼다(`useEffect` 정리 함수 = `@PreDestroy`).
+- **확장 자리 남기기**: 초안 장에 `origin`('picked' / 예정 'link')을 두고 규칙(링크 장은 맨 앞 1장)만 먼저 테스트했다. 기능 자체는 PRD 절대 원칙과 충돌 소지가 있어 오픈 이슈로 남겼다 — "규칙이 정해지기 전에는 데이터 모양만 열어 둔다".
+- **DB가 규칙을 강제하는 세 가지 도구**: ① `check` 제약(이름 길이·공백) = Bean Validation이지만 DB 안에서, ② `unique`(중복) = 유니크 인덱스, ③ `before insert` 트리거(30개 제한·순서 번호 채우기) = JPA `@PrePersist` 콜백과 비슷하지만 **어느 클라이언트가 넣어도** 실행된다. 화면 검사(`category-rules.ts`)는 사용자에게 먼저 알려 주는 용도일 뿐, 최종 판단은 서버다.
+- **advisory lock = 이름 붙인 `synchronized` 블록**: "개수를 세고 30 미만이면 넣기"는 두 요청이 동시에 세면 둘 다 29를 보고 31개가 된다. `pg_advisory_xact_lock(키)`로 같은 사용자의 추가를 한 줄로 세운다(트랜잭션이 끝나면 자동 해제). 테이블 전체를 잠그지 않고 "사용자별 키"만 잠그므로 다른 사용자는 기다리지 않는다.
+- **순서 변경을 RPC로 한 번에**: 행마다 `update`를 여러 번 보내면 중간에 끊겼을 때 순서가 섞인다. `reorder_categories(ids)`가 한 트랜잭션에서 내 카테고리를 잠그고, **보낸 목록이 서버 목록과 같을 때만** 0부터 다시 번호를 매긴다(다른 기기에서 그 사이 추가·삭제했으면 거부) — M5-2 병합의 낙관적 확인과 같은 생각.
+- **"테스트가 정말 그걸 검증하나?" 확인하기(돌연변이 테스트)**: 경합 테스트를 쓴 뒤, 로컬 DB에서만 잠금 줄을 뺀 함수로 바꿔 돌려 테스트가 **실패하는지** 봤다(5개가 모두 들어가 실패 → 테스트가 잠금을 지킨다). 그리고 원래 함수로 되돌렸다. 통과하는 테스트가 "아무것도 안 지키는" 테스트일 수 있어서, 중요한 보호 장치는 이렇게 한 번 깨뜨려 본다.
+- **렌더 시점 값 vs ref (연타 방지)**: React 상태(`busy`)는 다음 렌더에서야 바뀐다. 버튼을 두 번 빠르게 누르면 두 번 다 옛 값(false)을 본다. `useRef`는 즉시 바뀌는 변수라 "실행 중" 표시로 쓴다 — Java로 치면 화면 상태는 다음 프레임에 반영되는 값, ref는 `AtomicBoolean` 같은 즉시 플래그.
+- **오류 코드 → 문구**: PostgREST는 Postgres 오류 코드를 그대로 돌려준다(`23505` unique 위반, `23514` check 위반, 함수가 `raise exception 'CATEGORY_LIMIT…'`으로 던진 메시지). `categoryErrorOf`가 이것을 화면 문구 종류로 바꾼다 — Spring의 `@ControllerAdvice`가 `DataIntegrityViolationException`을 사용자 메시지로 바꾸는 것과 같은 자리.
+
 ---
 
 ## 10. 추후 학습 필요
@@ -243,6 +267,7 @@ S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리),
 **기초 (지금 코드 읽기에 바로 필요)**
 - [ ] TypeScript 판별 유니언·제네릭·유틸리티 타입(`Pick`, `Omit`, `Partial`, `Extract`) — TS Handbook "Narrowing", "Utility Types"
 - [ ] React 훅 규칙과 렌더 주기(`useEffect` 의존 배열, StrictMode 이중 실행) — react.dev "You Might Not Need an Effect"
+- [ ] Flexbox 레이아웃(React Native·웹 공통: `flex`, `flexGrow/Shrink/Basis`, 스크롤 영역 만들기) — 화면이 "넘치거나 눌리는" 문제의 대부분. reactnative.dev "Layout with Flexbox"
 - [ ] Expo Router 레이아웃·스택·`Protected`·타입 라우트 — docs.expo.dev/router (SDK 58 버전 문서로)
 - [ ] Postgres RLS(`using` vs `with check`), `security definer` 함수의 위험 — Supabase "Row Level Security"
 
@@ -257,6 +282,7 @@ S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리),
 - [ ] Postgres `security definer` 함수의 위험과 안전한 작성법(search_path 고정, 범위 최소화, 권한 revoke) — `20261202110000_shot_ocr_trigger_definer.sql`
 - [ ] Supabase Auth 관리 API와 DB 역할(`supabase_auth_admin`·`authenticated`·`service_role`) — 계정 삭제(AUTH-04) 전에
 - [ ] PostgreSQL 트리거·`for update` 행 잠금·동시성(경합 시 10장 제한) — `20261202000000_m5_shots.sql`
+- [ ] Postgres advisory lock(`pg_advisory_xact_lock`)과 행 잠금의 차이, 키 설계(해시 충돌) — `20261203000000_cat02_category_manage.sql` 30개 제한
 - [ ] `pg_trgm` 인덱스·`ILIKE` 성능, `EXPLAIN ANALYZE` — M6 검색
 - [ ] Supabase Realtime(Postgres 변경 구독) — M7 공유 노트
 
