@@ -283,6 +283,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"note_push_state": {
+                  Row: {
+                    "last_activity_at": string,"last_sent_at": string,"note_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "last_activity_at": string,"last_sent_at": string,"note_id": string,"user_id": string
+                  }
+                  Update: {
+                    "last_activity_at"?: string,"last_sent_at"?: string,"note_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "note_push_state_note_id_fkey"
+      columns: ["note_id"]
+isOneToOne: false
+      referencedRelation: "notes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "note_push_state_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"notes": {
                   Row: {
                     "created_at": string,"deleted_at": string | null,"id": string,"memo": string,"memo_updated_at": string | null,"memo_updated_by": string | null,"owner_id": string,"title": string,"updated_at": string
@@ -325,14 +351,14 @@ isOneToOne: false
                   ]
                 },"push_tokens": {
                   Row: {
-                    "created_at": string,"platform": string,"token": string,"updated_at": string,"user_id": string
+                    "auth": string | null,"created_at": string,"p256dh": string | null,"platform": string,"token": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"platform": string,"token": string,"updated_at"?: string,"user_id": string
+                    "auth"?: string | null,"created_at"?: string,"p256dh"?: string | null,"platform": string,"token": string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"platform"?: string,"token"?: string,"updated_at"?: string,"user_id"?: string
+                    "auth"?: string | null,"created_at"?: string,"p256dh"?: string | null,"platform"?: string,"token"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -371,14 +397,14 @@ isOneToOne: false
                   ]
                 },"reminders": {
                   Row: {
-                    "created_at": string,"enabled": boolean,"every_days": number | null,"fired": boolean,"id": string,"item_id": string,"lead_days": number | null,"next_fire_at": string,"target_date": string | null,"type": string,"updated_at": string,"user_id": string
+                    "anchor_date": string | null,"created_at": string,"enabled": boolean,"every_days": number | null,"fired": boolean,"id": string,"item_id": string,"lead_days": number | null,"next_fire_at": string,"target_date": string | null,"type": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"enabled"?: boolean,"every_days"?: number | null,"fired"?: boolean,"id"?: string,"item_id": string,"lead_days"?: number | null,"next_fire_at": string,"target_date"?: string | null,"type": string,"updated_at"?: string,"user_id": string
+                    "anchor_date"?: string | null,"created_at"?: string,"enabled"?: boolean,"every_days"?: number | null,"fired"?: boolean,"id"?: string,"item_id": string,"lead_days"?: number | null,"next_fire_at": string,"target_date"?: string | null,"type": string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"enabled"?: boolean,"every_days"?: number | null,"fired"?: boolean,"id"?: string,"item_id"?: string,"lead_days"?: number | null,"next_fire_at"?: string,"target_date"?: string | null,"type"?: string,"updated_at"?: string,"user_id"?: string
+                    "anchor_date"?: string | null,"created_at"?: string,"enabled"?: boolean,"every_days"?: number | null,"fired"?: boolean,"id"?: string,"item_id"?: string,"lead_days"?: number | null,"next_fire_at"?: string,"target_date"?: string | null,"type"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -403,6 +429,16 @@ isOneToOne: false
           Functions: {
             "accept_invite":
 { Args: { "token": string }; Returns: string
+                           },
+"claim_due_reminders":
+{ Args: { "max_count"?: number }; Returns: {
+              "delivery_id": string,"every_days": number,"fire_at": string,"item_id": string,"item_title": string,"lead_days": number,"reminder_type": string,"target_date": string,"user_id": string
+            }[]
+                           },
+"claim_note_pushes":
+{ Args: { "window_minutes"?: number }; Returns: {
+              "activity_count": number,"actor_names": (string)[],"last_title": string,"last_type": string,"note_id": string,"note_title": string,"user_id": string
+            }[]
                            },
 "create_invite":
 { Args: { "note_id": string }; Returns: {
@@ -459,14 +495,51 @@ isOneToOne: false
 "note_id_of_item":
 { Args: { "p_note_item_id": string }; Returns: string
                            },
+"reminder_local_9am":
+{ Args: { "d": string,"tz": string }; Returns: string
+                           },
+"reminder_next_repeat":
+{ Args: { "after": string,"anchor": string,"every_days": number,"tz": string }; Returns: string
+                           },
+"reminder_plan":
+{ Args: { "p_at": string,"p_every": number,"p_lead": number,"p_target": string,"p_type": string,"p_tz": string }; Returns: Record<string, unknown>
+                           },
+"reminder_repeat_at":
+{ Args: { "anchor": string,"every_days": number,"k": number,"tz": string }; Returns: string
+                           },
 "reorder_categories":
 { Args: { "ids": (string)[] }; Returns: undefined
+                           },
+"run_dispatch":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "search":
 { Args: { "category_id"?: string,"done_only"?: boolean,"has_reminder"?: boolean,"limit"?: number,"offset"?: number,"q": string }; Returns: {
               "created_at": string,"id": string,"kind": string,"matched_field": string,"note_id": string,"note_title": string,"title": string
             }[]
                            },
+"set_reminder":
+{ Args: { "every_days"?: number,"item_id": string,"lead_days"?: number,"target_date"?: string,"type": string }; Returns: {
+              "anchor_date": string | null,
+"created_at": string,
+"enabled": boolean,
+"every_days": number | null,
+"fired": boolean,
+"id": string,
+"item_id": string,
+"lead_days": number | null,
+"next_fire_at": string,
+"target_date": string | null,
+"type": string,
+"updated_at": string,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "reminders"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "shares_note_with":
 { Args: { "p_user_id": string }; Returns: boolean
                            },
