@@ -280,6 +280,25 @@ S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리),
 - **낙관적 갱신의 경합**: 화면 캐시를 먼저 바꾸고(PATCH 전) 서버에 보내는 방식은 빠르지만, 그 사이 끝난 "옛 목록 읽기"가 캐시를 되돌릴 수 있다. React Query 권장 순서: `cancelQueries`(진행 중 읽기 취소) → `setQueryData` → 요청 → **끝나면 `invalidateQueries`로 다시 읽기**. 마지막 단계가 빠지면, 취소한 읽기가 다른 목적(예: 업로드 직후 새 항목 반영)이었을 때 그 내용까지 버려진다(리뷰에서 지적). Spring으로 치면 캐시 무효화(`@CacheEvict`)를 쓰기 뒤에 두는 것. 브라우저 확인에서만 드러났고, 통합 테스트로 고정했다(수정을 빼면 실패).
 - **성능 테스트를 따로 돌리는 이유**: 대량 데이터를 넣는 테스트가 다른 통합 테스트와 동시에 돌면 DB 부하로 서로 시간 초과가 나고 측정값도 왜곡된다 → `__perf__` + `maxWorkers: 1` 별도 설정.
 
+### M7 공유 노트 (NOTE-01~12)
+
+```
+[목록] rpc('my_notes') → 카드(멤버 아바타·수·항목 수·마지막 활동)                 app/(tabs)/notes.tsx
+[상세] notes·note_members(+profiles)·note_items(+likes, comments count)·note_activities 조회   features/notes/notes-request.ts
+       쓰기 → RLS 검사 → (트리거) note_activities 기록 → Realtime 발행
+       다른 멤버 화면: subscribeNote(활동 INSERT·노트 UPDATE·좋아요·댓글) → 해당 목록 다시 읽기   features/notes/notes-realtime.ts
+[메모] rpc('update_note_memo', {memo, base_updated_at}) → 마지막 저장이 이김 + conflict      features/notes/components/memo-editor.tsx
+[초대] rpc('create_invite') → /invite/{token} → (로그아웃이면 기기에 보관 → 로그인) → rpc('accept_invite')   app/invite/[token].tsx
+```
+
+- **트리거로 활동 기록 = 도메인 이벤트를 DB가 발행**: "좋아요를 누르면 활동 한 줄"을 앱에서 두 번 쓰지 않고, `note_item_likes`에 행이 들어가면 트리거가 `note_activities`에 남긴다. Spring의 `@TransactionalEventListener`와 비슷하지만 같은 트랜잭션 안에서, **어느 클라이언트가 써도** 빠지지 않는다. 활동 표는 사용자가 직접 쓸 수 없게(`revoke insert`) 막고, 트리거 함수만 `security definer`로 쓴다.
+- **`now()` vs `clock_timestamp()`**: Postgres `now()`는 "트랜잭션 시작 시각"이라 한 트랜잭션 안에서는 몇 번 불러도 같다(테스트가 한 트랜잭션이라 순서·충돌 판정이 깨진 원인). 실제 시각이 필요하면 `clock_timestamp()`. Java로 치면 요청 시작 때 고정한 `Instant`와 매번 `Instant.now()`의 차이.
+- **Supabase Realtime = DB 변경 로그(WAL)를 웹소켓으로**: 발행(publication)에 넣은 표의 변경을 구독자에게 보내고, 구독자 권한(RLS)으로 볼 수 있는 행만 보낸다. Spring의 STOMP/WebSocket 브로커와 비슷한 역할을 DB가 직접 한다. 함정: 채널이 열려도(SUBSCRIBED) "DB 구독 준비" 신호 전 변경은 오지 않는다. **DELETE 이벤트는 RLS를 거치지 않고 기본 키만 모든 구독자에게 간다** — 그래서 좋아요·댓글 표는 발행하지 않고, 바뀌면 트리거가 부모(노트 항목) 행을 건드려 "이 노트의 항목 UPDATE"(노트로 거르고 RLS도 적용)로 알린다. 발행 대상은 "앱이 실제로 구독하는 표"로 최소화.
+- **마지막 저장이 이김 + 충돌 알림(낙관적 동시성의 느슨한 형태)**: JPA `@Version`은 충돌이면 저장을 **거부**한다. 노트 메모는 PRD대로 **저장은 하고** "누가 방금 고쳤는지"만 알린다 — 편집을 시작할 때 본 수정 시각(base)을 보내 서버가 그 뒤에 다른 사람이 저장했는지 판단한다.
+- **초대 토큰**: `gen_random_bytes(18)`의 16진수(추측 불가) + 유효기간 + 재생성 시 이전 링크 무효. 로그인 전이면 토큰만 기기에 보관했다가 로그인 후 이어서 — Spring Security의 `SavedRequest`(로그인 후 원래 가려던 곳으로)와 같은 생각.
+- **복사본으로 담기**: 노트 항목은 원본 아이템을 참조하지 않고 제목·링크 등을 **복사**한다(`source_item_id`만 보관). 원본을 지워도 노트는 남고, 원본의 메모·스크린샷(개인정보)은 공유되지 않는다(RULE-06).
+- **`void` 작업의 성공 신호**: "성공하면 값, 실패하면 undefined"는 값이 없는 작업에서 성공·실패가 구분되지 않는다(직접 추가 후 입력칸이 안 비워진 결함). `{ ok: true, value } | { ok: false }`처럼 결과를 감싸면 컴파일러가 구분을 강제한다 — Java의 `Optional`/`Either`와 같은 이유.
+
 ---
 
 ## 10. 추후 학습 필요
@@ -307,7 +326,7 @@ S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리),
 - [ ] Postgres advisory lock(`pg_advisory_xact_lock`)과 행 잠금의 차이, 키 설계(해시 충돌) — `20261203000000_cat02_category_manage.sql` 30개 제한
 - [ ] `pg_trgm` 인덱스·`ILIKE` 성능, `EXPLAIN ANALYZE` — M6 검색 구현됨(`20261204000000_m6_search.sql`, 5,000개 75ms). 남은 것: `EXPLAIN (ANALYZE, BUFFERS)`로 실행 계획 읽기, 사용자당 수만 개일 때 trigram·`pg_bigm` 비교
 - [ ] React Query 낙관적 갱신·`cancelQueries`·`useInfiniteQuery` — tanstack.com/query "Optimistic Updates", "Infinite Queries"
-- [ ] Supabase Realtime(Postgres 변경 구독) — M7 공유 노트
+- [ ] Supabase Realtime(Postgres 변경 구독) — M7 공유 노트 구현됨(`features/notes/notes-realtime.ts`). 남은 것: Broadcast·Presence(누가 보고 있는지·입력 중 표시), 연결 끊김·재연결 시 놓친 변경 다시 받기, 동시 접속 한도·요금
 
 **운영**
 - [ ] Service Worker 생명주기(install/activate/업데이트, 캐시 무효화) — 배포 후 "옛 화면" 문제 대응
