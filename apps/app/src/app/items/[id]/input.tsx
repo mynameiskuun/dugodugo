@@ -16,6 +16,7 @@ import {
   type InputExit,
 } from '@/features/items/input-gate';
 import { updateItem, useCategories, useItems } from '@/features/items/items-api';
+import { ItemShots } from '@/features/shots/components/item-shots';
 
 /** 공유로 들어온 경우(home) 기록을 남기지 않아(replace) 뒤로가기로 원래 앱에 돌아간다 */
 function go(exit: InputExit) {
@@ -74,7 +75,14 @@ export default function ItemInputScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <ItemInput item={item} categories={categories} progress={progress} onComplete={complete} onLater={later} />
+      <ItemInput
+        item={item}
+        categories={categories}
+        progress={progress}
+        onComplete={complete}
+        onLater={later}
+        shots={<ItemShots userId={userId} itemId={item.id} />}
+      />
     </ThemedView>
   );
 }

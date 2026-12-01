@@ -13,6 +13,7 @@ import { pendingCount } from '@/features/items/item-filters';
 import { useItems, useItemSync } from '@/features/items/items-api';
 import { badgeValue } from '@/features/items/pending-badge';
 import { useOpenMetadataBackfill } from '@/features/preview/use-open-metadata';
+import { useOcrRunner } from '@/features/shots/shots-api';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { setAppBadge } from '@/lib/app-badge';
 
@@ -37,6 +38,8 @@ function AuthGatedStack() {
   // SHARE-07: 앱에 들어온(프로필까지 있는) 사용자의 오프라인 대기열만 업로드한다
   useItemSync(appUserId);
   useItemsSideEffects(appUserId, route);
+  // SHOT-04: 붙인 스크린샷의 글자를 기기에서 읽어 대기열로 (실패해도 저장은 이미 됨)
+  useOcrRunner(appUserId);
 
   if (route === 'loading') {
     return (

@@ -6,7 +6,7 @@ import type { QueueOp } from '../queue';
 // 실제 DB에서의 멱등성은 supabase/tests/007_items_m2.test.sql 과 __integration__ 테스트가 검증한다.
 
 const U = 'user-a';
-const op = (id: string, kind: QueueOp['kind'] = 'delete', userId = U): QueueOp =>
+const op = (id: string, kind: 'create' | 'update' | 'delete' = 'delete', userId = U): QueueOp =>
   kind === 'delete'
     ? { opId: `op-${id}`, kind, id, userId, at: 'x' }
     : kind === 'update'

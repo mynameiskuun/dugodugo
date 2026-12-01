@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { titleSuggestion } from '@/features/preview/open-metadata';
+import { SHOT_KEEP_NOTICE } from '@/features/shots/shot-limits';
 import { useTheme } from '@/hooks/use-theme';
 
 import { platformLabel } from '../platform-label';
@@ -17,6 +19,8 @@ type Props = {
   progress?: { current: number; total: number } | null;
   onComplete: (values: ItemFormValues) => void;
   onLater: () => void;
+  /** SHOT-01 스크린샷 영역 (라우트가 ItemShots를 넣는다) */
+  shots?: ReactNode;
 };
 
 /** 부록 B 화면 문구 */
@@ -28,7 +32,7 @@ export const INPUT_COPY = {
 };
 
 /** S-INPUT 정보 입력 화면 (공유 수신 직후, 앱 실행 게이트, "정보 입력 필요" 카드 탭) */
-export function ItemInput({ item, categories, progress, onComplete, onLater }: Props) {
+export function ItemInput({ item, categories, progress, onComplete, onLater, shots }: Props) {
   const theme = useTheme();
   const platform = platformLabel(item.platform);
   const source = item.url ?? item.url_raw;
@@ -51,6 +55,17 @@ export function ItemInput({ item, categories, progress, onComplete, onLater }: P
       {item.is_closed && platform ? (
         <View style={[styles.notice, { backgroundColor: theme.backgroundElement }]}>
           <ThemedText type="small">{INPUT_COPY.closed(platform)}</ThemedText>
+        </View>
+      ) : null}
+      {shots ? (
+        <View style={styles.shots}>
+          {/* SHOT-06: 폐쇄형은 원본이 사라질 수 있다 → 보관용 스크린샷 안내 */}
+          {item.is_closed ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {SHOT_KEEP_NOTICE}
+            </ThemedText>
+          ) : null}
+          {shots}
         </View>
       ) : null}
     </View>
@@ -84,5 +99,6 @@ const styles = StyleSheet.create({
   header: { gap: Spacing.two },
   heading: { fontSize: 22, lineHeight: 30 },
   notice: { padding: Spacing.three, borderRadius: 12 },
+  shots: { gap: Spacing.two },
   later: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

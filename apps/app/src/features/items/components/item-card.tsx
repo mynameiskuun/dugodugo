@@ -13,10 +13,10 @@ import { platformLabel } from '../platform-label';
 import type { Item } from '../types';
 
 /** timeZone: 사용자 시간대(profiles.timezone) */
-type Props = { item: Item; categoryName: string | null; timeZone?: string };
+type Props = { item: Item; categoryName: string | null; timeZone?: string; firstShotUri?: string | null };
 
 /** 보관함 카드. ITEM-02: 제목 없는 항목은 "정보 입력 필요" 배지, 탭하면 S-INPUT. PREVIEW-05 썸네일 */
-export function ItemCard({ item, categoryName, timeZone }: Props) {
+export function ItemCard({ item, categoryName, timeZone, firstShotUri }: Props) {
   const theme = useTheme();
   const meta = [platformLabel(item.platform), categoryName].filter(Boolean).join(' · ');
   const href = itemHref(item);
@@ -24,7 +24,7 @@ export function ItemCard({ item, categoryName, timeZone }: Props) {
     // Link asChild(Slot)는 스타일 배열을 받지 않는다 → flatten
     <Link href={href} asChild>
       <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.card, { backgroundColor: theme.backgroundElement }])}>
-        <Thumbnail item={item} variant="card" />
+        <Thumbnail item={item} variant="card" firstShotUri={firstShotUri} />
         <View style={styles.body}>
           <View style={styles.titleRow}>
             {item.status === 'pending' ? (

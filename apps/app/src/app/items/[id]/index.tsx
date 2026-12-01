@@ -12,6 +12,8 @@ import { doneLabel } from '@/features/items/item-rules';
 import { deleteItem, toggleItemDone, useCategories, useItem } from '@/features/items/items-api';
 import { platformLabel } from '@/features/items/platform-label';
 import { Thumbnail } from '@/features/preview/components/thumbnail';
+import { ItemShots } from '@/features/shots/components/item-shots';
+import { firstShots, useShots, useShotUris } from '@/features/shots/shots-api';
 import { useTheme } from '@/hooks/use-theme';
 
 /** S-DETAIL: 상세, RECORD-01 완료 토글, ITEM-07 삭제(확인 시트), ITEM-08 원본 열기(웹: 새 탭) */
@@ -20,6 +22,8 @@ export default function ItemDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const userId = useSession((s) => s.session?.user.id);
   const { item, isLoading } = useItem(userId, id);
+  const first = firstShots(useShots(userId)).find((s) => s.item_id === id);
+  const firstShotUri = useShotUris(first ? [first] : [])[first?.id ?? ''];
   const { data: categories = [] } = useCategories(userId);
   const timeZone = useMyProfile(userId).data?.timezone;
 
@@ -44,7 +48,7 @@ export default function ItemDetailScreen() {
   return (
     <ThemedView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Thumbnail item={item} variant="detail" />
+        <Thumbnail item={item} variant="detail" firstShotUri={firstShotUri} />
         {item.status === 'pending' ? (
           <View style={styles.pendingBox}>
             <ThemedText type="smallBold" style={styles.badgeText}>
@@ -74,6 +78,9 @@ export default function ItemDetailScreen() {
             </ThemedText>
           </Pressable>
         ) : null}
+
+        {/* SHOT-01 상세에서도 추가·삭제 */}
+        <ItemShots userId={userId} itemId={item.id} />
 
         {item.memo ? (
           <View style={[styles.row, { backgroundColor: theme.backgroundElement }]}>
