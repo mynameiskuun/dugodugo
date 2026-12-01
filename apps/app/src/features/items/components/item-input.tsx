@@ -1,0 +1,84 @@
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+import { platformLabel } from '../platform-label';
+import type { Category, Item } from '../types';
+import { ItemForm, type ItemFormValues } from './item-form';
+
+type Props = {
+  item: Pick<Item, 'id' | 'url' | 'url_raw' | 'platform' | 'is_closed' | 'title' | 'category_id' | 'memo'>;
+  categories: Category[];
+  /** ITEM-03 게이트 진행 표시 "1/3" */
+  progress?: { current: number; total: number } | null;
+  onComplete: (values: ItemFormValues) => void;
+  onLater: () => void;
+};
+
+/** 부록 B 화면 문구 */
+export const INPUT_COPY = {
+  heading: '어떤 게시물인지 직접 기록해 주세요',
+  later: '나중에 하기 (제목이 없으면 검색되지 않아요)',
+  closed: (platform: string) =>
+    `${platform} 게시물은 모아가 내용을 읽지 않아요. 내가 적은 제목·카테고리·메모로 나중에 찾을 수 있어요.`,
+};
+
+/** S-INPUT 정보 입력 화면 (공유 수신 직후, 앱 실행 게이트, "정보 입력 필요" 카드 탭) */
+export function ItemInput({ item, categories, progress, onComplete, onLater }: Props) {
+  const theme = useTheme();
+  const platform = platformLabel(item.platform);
+  const source = item.url ?? item.url_raw;
+
+  const header = (
+    <View style={styles.header}>
+      {progress ? (
+        <ThemedText type="small" themeColor="textSecondary" accessibilityLabel={`${progress.total}개 중 ${progress.current}번째`}>
+          {progress.current}/{progress.total}
+        </ThemedText>
+      ) : null}
+      <ThemedText type="subtitle" accessibilityRole="header" style={styles.heading}>
+        {INPUT_COPY.heading}
+      </ThemedText>
+      {source ? (
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {[platform, source].filter(Boolean).join(' · ')}
+        </ThemedText>
+      ) : null}
+      {item.is_closed && platform ? (
+        <View style={[styles.notice, { backgroundColor: theme.backgroundElement }]}>
+          <ThemedText type="small">{INPUT_COPY.closed(platform)}</ThemedText>
+        </View>
+      ) : null}
+    </View>
+  );
+
+  const footer = (
+    <Pressable accessibilityRole="button" accessibilityLabel={INPUT_COPY.later} onPress={onLater} style={styles.later}>
+      <ThemedText type="small" themeColor="textSecondary">
+        {INPUT_COPY.later}
+      </ThemedText>
+    </Pressable>
+  );
+
+  return (
+    <ItemForm
+      key={item.id}
+      withLink={false}
+      initial={{ title: item.title, categoryId: item.category_id, memo: item.memo }}
+      categories={categories}
+      submitLabel="완료"
+      onSubmit={onComplete}
+      header={header}
+      footer={footer}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { gap: Spacing.two },
+  heading: { fontSize: 22, lineHeight: 30 },
+  notice: { padding: Spacing.three, borderRadius: 12 },
+  later: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+});

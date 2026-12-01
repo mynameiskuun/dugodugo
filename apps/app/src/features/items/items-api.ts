@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useMemo } from 'react';
 
+import { deletingIdsOf, findSavedByUrl, pickDuplicate } from '@/features/share/duplicate';
 import { kvGetSync, kvSetSync } from '@/lib/kv-storage';
 import { applyOps } from '@/lib/offline-queue/queue';
 import { addOp, startSync, useOfflineQueue } from '@/lib/offline-queue/sync';
@@ -54,7 +55,14 @@ export function useItems(userId: string | undefined) {
     () => (userId ? applyOps(server.data ?? [], [...confirmed, ...ops], userId) : []),
     [server.data, confirmed, ops, userId],
   );
-  return { items, isLoading: server.isLoading && !items.length, error: server.error, refetch: server.refetch };
+  return {
+    items,
+    isLoading: server.isLoading && !items.length,
+    /** 서버 목록 조회가 한 번 끝났는지(성공·실패 모두). 게이트(ITEM-03)·배지(ITEM-05) 판정 시점 */
+    fetched: server.isFetched,
+    error: server.error,
+    refetch: server.refetch,
+  };
 }
 
 export function useItem(userId: string | undefined, id: string | undefined) {
@@ -93,6 +101,13 @@ export function updateItem(userId: string, id: string, data: ItemPatch) {
 
 export function deleteItem(userId: string, id: string) {
   return addOp({ opId: randomUUID(), kind: 'delete', id, userId, at: now() });
+}
+
+/** SHARE-09: 같은 정규화 URL의 내 기존 항목 id (서버 + 업로드 대기 작업). 오프라인이면 기기 목록만 본다 */
+export async function findExistingItem(userId: string, url: string, localItems: readonly Item[]): Promise<string | null> {
+  const deletingIds = deletingIdsOf(useOfflineQueue.getState().ops, userId);
+  const serverRows = await findSavedByUrl(supabase, url);
+  return pickDuplicate({ url, serverRows, localItems, deletingIds });
 }
 
 /** RECORD-01 */

@@ -1,5 +1,5 @@
-import { Link } from 'expo-router';
-import { useMemo } from 'react';
+import { Link, router } from 'expo-router';
+import { useEffect, useMemo } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,8 +12,10 @@ import { Chip } from '@/features/items/components/chip';
 import { ItemCard } from '@/features/items/components/item-card';
 import { PendingBanner } from '@/features/items/components/pending-banner';
 import { useHomeFilter } from '@/features/items/filter-store';
+import { pendingIdsOf, planHomeEntry, useInputGate } from '@/features/items/input-gate';
 import { STATUS_FILTERS, categoryChips, filterItems, pendingCount, resolveCategoryFilter } from '@/features/items/item-filters';
 import { useCategories, useItems } from '@/features/items/items-api';
+import { readStashedShare } from '@/features/share/pending-share';
 import { useTheme } from '@/hooks/use-theme';
 import { dismissDropped, useOfflineQueue } from '@/lib/offline-queue/sync';
 
@@ -21,7 +23,7 @@ import { dismissDropped, useOfflineQueue } from '@/lib/offline-queue/sync';
 export default function HomeScreen() {
   const theme = useTheme();
   const userId = useSession((s) => s.session?.user.id);
-  const { items, isLoading, error, refetch } = useItems(userId);
+  const { items, isLoading, fetched, error, refetch } = useItems(userId);
   const { data: categories = [] } = useCategories(userId);
   const timeZone = useMyProfile(userId).data?.timezone;
   const { category: savedCategory, status, setCategory, setStatus } = useHomeFilter();
@@ -33,6 +35,23 @@ export default function HomeScreen() {
   const pending = pendingCount(items);
   const waiting = useOfflineQueue((s) => s.ops.filter((o) => o.userId === userId).length);
   const dropped = useOfflineQueue((s) => s.dropped.filter((o) => o.userId === userId).length);
+  const queueReady = useOfflineQueue((s) => s.hydrated);
+
+  // 로그인 전에 받아 둔 공유가 있으면 먼저 저장한다 (AUTH-03 웹 대응). 아니면 ITEM-03 앱 실행 게이트
+  const ready = !!userId && fetched && queueReady;
+  useEffect(() => {
+    const { go, gate } = planHomeEntry({
+      hasStash: !!readStashedShare(),
+      ready,
+      pendingIds: pendingIdsOf(items),
+      gate: useInputGate.getState(),
+    });
+    useInputGate.setState(gate, true);
+    if (go?.type === 'share') router.replace('/share');
+    else if (go?.type === 'input') router.push({ pathname: '/items/[id]/input', params: { id: go.id, via: 'gate' } });
+    // 판정은 세션당 한 번(게이트 상태가 보장) — 목록이 준비된 시점의 값으로 정한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
 
   return (
     <ThemedView style={styles.container}>

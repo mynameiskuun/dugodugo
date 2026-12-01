@@ -8,6 +8,7 @@
   "cleanUrls": true,
   "rewrites": [
     { "source": "/items/:id/edit", "destination": "/items/[id]/edit" },
+    { "source": "/items/:id/input", "destination": "/items/[id]/input" },
     { "source": "/items/:id", "destination": "/items/[id]" }
   ],
   "headers": [
