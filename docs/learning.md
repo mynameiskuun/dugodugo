@@ -316,6 +316,33 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - **웹의 "콜드 스타트"**: 네이티브 앱은 종료 후 다시 열 때가 콜드 스타트지만 웹은 새로고침·새 탭·로그인 리다이렉트가 모두 콜드 스타트다. "앱을 열 때마다 하는 일"(ITEM-03 게이트)은 웹에서 훨씬 자주 일어나 방해가 될 수 있다.
 - **배포와 같은 조건으로 재현하기**: 개발 서버(Metro)와 정적 빌드(SSG)는 동작이 다를 수 있다. `build:web` 결과를 Vercel과 같은 규칙(cleanUrls·rewrite)으로 띄우고, 로그인 세션은 저장소에 넣거나 탭 간 동기화 신호(BroadcastChannel)로 흉내 내 재현했다.
 
+### M8 알림 · 웹 푸시 (REM-01~09, RESURF-03, NOTE-10)
+
+```
+[설정] 상세 S-REM → (처음이면 권한 요청, 거부해도 계속) → rpc('set_reminder') → reminder_plan(…, now())로 발송 시각 계산
+                                                    features/reminders/components/reminder-section.tsx, save-flow.ts
+[구독] Notification.requestPermission → pushManager.subscribe(VAPID 공개키) → push_tokens upsert(endpoint·p256dh·auth)
+                                                    lib/web-push.web.ts
+[발송] pg_cron(매분) → run_dispatch() → Vault(주소·비밀값) → pg_net POST → Edge Function dispatch_notifications
+       → claim_due_reminders / claim_note_pushes (기록 먼저, 1회만) → 구독마다 암호화+VAPID 서명 → 푸시 서비스(FCM·Apple…)
+                                                    supabase/functions/dispatch_notifications/index.ts, _shared/web-push.ts
+[수신] 브라우저가 서비스 워커를 깨움 → 'push' → showNotification → 'notificationclick' → /items/[id] 열기
+                                                    public/sw.js
+[화면] 알림 탭(예정·받은 50개) · 탭 배지(7일) · 홈 다가오는 알림(14일, 2개) · 노트 알림 토글
+```
+
+- **왜 SSE·Realtime이 아니라 Web Push인가**: SSE·웹소켓(Supabase Realtime)은 **페이지가 열려 있는 동안만** 받는다. Spring의 `SseEmitter`도 연결된 클라이언트에게만 보낸다. 앱을 닫은 사람에게 "내일이에요"를 보내려면 브라우저·OS가 대신 연결을 유지하는 **푸시 서비스**(Chrome = FCM, Safari = Apple, Firefox = Mozilla)를 거쳐야 하고, 받으면 OS가 우리 **서비스 워커**를 잠깐 깨운다.
+- **VAPID = "이 구독에 보낼 수 있는 서버는 우리뿐"**: 구독할 때 브라우저에 우리 **공개키**를 주고, 보낼 때 **비밀키로 서명한 JWT**(ES256, `aud` = 푸시 서비스 주소, `exp` 12시간)를 `Authorization: vapid t=…, k=…`로 붙인다. 푸시 서비스는 공개키로 서명을 확인한다 — Spring Security의 JWT 리소스 서버가 서명 키로 토큰을 검증하는 것과 같은 구조인데, 검증하는 쪽이 푸시 서비스다. 공개키는 웹 번들(`EXPO_PUBLIC_…`)에, 비밀키는 함수 시크릿에만.
+- **메시지 암호화(RFC 8291)**: 브라우저가 구독 때 준 공개키(`p256dh`)·비밀(`auth`)로 **매번 새 임시 키**를 만들어 ECDH → HKDF로 내용 키를 뽑고 AES-128-GCM으로 암호화한다. 그래서 푸시 서비스(구글·애플)는 내용을 못 본다. Java라면 `KeyAgreement("ECDH")` + HKDF + `Cipher("AES/GCM")` 조합. 외부 패키지 없이 WebCrypto(`crypto.subtle`)로 구현해 Deno(Edge Function)와 Node(Jest)에서 같은 코드를 쓴다. 테스트는 구현을 거꾸로 부르지 않고 **node:crypto로 따로 짠 복호화**로 풀어 본다(브라우저 역할).
+- **pg_cron + pg_net + Vault = DB 안의 `@Scheduled` + `RestTemplate` + 비밀 저장소**: `cron.schedule('* * * * *', 'select public.run_dispatch()')`가 매분 함수를 부르고, `net.http_post`가 비동기로 HTTP 요청을 보낸다(트랜잭션이 커밋돼야 실제로 나감 — 테스트는 커밋 전 대기열 `net.http_request_queue`를 보고 확인). 주소·비밀값은 저장소가 아니라 **Vault**(암호화 저장)에 둔다. Edge Function은 사용자 JWT 대신 이 비밀값 헤더로 호출자를 확인한다(서버 간 호출의 공유 비밀).
+- **"먼저 기록하고 보낸다" = 최대 1회(at-most-once)**: 발송 기록 `(reminder_id, fire_at)` 유니크 insert가 성공한 것만 보낸다 → 크론이 겹치거나 서버가 멈췄다 돌아와도 같은 알림이 두 번 나가지 않는다(REM-04). 대가는 "기록 후 푸시 실패 = 재시도 없음". Spring Batch의 재시작 가능 Step과 반대 선택이고, 메시지 브로커의 at-most-once vs at-least-once 선택과 같다(web-mvp W-5).
+- **`for update skip locked`**: 두 실행이 동시에 같은 행을 잡지 않게 잠긴 행은 건너뛴다 — 작업 큐 테이블의 표준 패턴(JPA `@Lock(PESSIMISTIC_WRITE)` + `SKIP LOCKED` 힌트).
+- **시간은 인자로 주입한다**: `set_reminder`는 `now()`로 부르지만 계산은 `reminder_plan(…, p_at)`에 맡겨, 테스트가 "UTC 23:30 = 서울 다음 날 08:30" 같은 경계를 실행 시각과 무관하게 고정해 확인한다. Java의 `Clock` 주입과 같은 이유.
+- **"매달"의 함정**: 1/31 + 1개월 = 2/28, 그 다음을 2/28 + 1개월로 하면 3/28로 밀린다 → 매번 **기준일에서 k개월**로 다시 계산(`reminder_repeat_at`). `LocalDate.plusMonths`도 말일 보정을 하지만 누적하면 같은 문제가 생긴다.
+- **SSRF·RULE-01 관점**: 구독 주소는 사용자가 넣는 값이라 "https면 보낸다"로는 SNS·내부 주소로의 요청을 막지 못한다 → 푸시 서비스 호스트 **허용 목록**. 통합 테스트는 허용 목록 밖 주소를 가진 구독을 만들고 그 주소로 TCP 연결이 0건인지 본다.
+- **서비스 워커의 `notificationclick`**: 앱이 닫혀 있으면 `clients.openWindow`, 열려 있으면 그 창을 `focus` + `navigate`. 알림 데이터의 경로는 우리 앱 안 경로만(`/`로 시작, `//` 아님) 허용해 알림으로 다른 사이트를 열지 않게 한다.
+- **iPhone 제약**: iOS Safari는 **홈 화면에 추가한 PWA에서만** 웹 푸시를 받는다(일반 탭에는 `PushManager`가 없음) → 안내 문구로 설치를 유도. 권한 요청은 반드시 사용자 탭(버튼) 안에서.
+
 ---
 
 ## 10. 추후 학습 필요
@@ -347,7 +374,9 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 
 **운영**
 - [ ] Service Worker 생명주기(install/activate/업데이트, 캐시 무효화) — 배포 후 "옛 화면" 문제 대응
-- [ ] Web Push(VAPID)·iOS PWA 푸시 제약 — M8
+- [ ] Web Push(VAPID)·iOS PWA 푸시 제약 — M8 구현됨(9장 M8). 남은 것: 푸시 서비스별 응답 코드·속도 제한(429·`Retry-After`), `pushsubscriptionchange`(구독 갱신) 처리, 발송 실패율 관측(PRD 11장)·재시도 정책(W-5), iOS 실기기 동작
+- [ ] pg_cron·pg_net·Vault 운영 — 실행 이력(`cron.job_run_details`)·응답(`net._http_response`) 정리 주기, 실패 알림, Vault 비밀값 교체 절차 (`20261206000000_m8_reminders.sql`)
+- [ ] 메시지 전달 보장(at-most-once·at-least-once·멱등 키)과 아웃박스 패턴 — 알림 재시도를 설계할 때
 - [ ] Vercel Preview/Production 환경변수·도메인·Deployment Protection
 - [ ] Supabase 마이그레이션 운영(`db push`, 롤백 전략, 스테이징→운영), 백업
 - [ ] Sentry·PostHog 연동과 개인정보(RULE 준수 범위) — M9
