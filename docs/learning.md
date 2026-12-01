@@ -158,9 +158,9 @@ Android SNS 앱 → 공유 시트 "모아"(설치된 PWA)
 ### M3 S-INPUT · 게이트 · 배지 (ITEM-02/03/05)
 
 ```
-보관함 첫 표시(index.tsx)
-  → 서버 목록 조회 끝 + 대기열 복원 끝 → planHomeEntry
-      → pending 있으면 /items/{첫 id}/input?via=gate  ("1/3")           features/items/input-gate.ts
+보관함(index.tsx) — (2026-12-01부터 웹은 자동 이동 없음)
+  배너 [지금 입력하기] → inputGate.begin(pending 순서)
+      → /items/{첫 id}/input?via=gate  ("1/3")                          features/items/input-gate.ts
 S-INPUT [완료]   → updateItem(대기열) → inputExit: 게이트면 다음 pending, 아니면 뒤로/보관함
 S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리), 다음 콜드 스타트에 다시
 "정보 입력 필요" 카드 → itemHref → input?via=card                       features/items/item-href.ts
@@ -298,6 +298,23 @@ S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리),
 - **초대 토큰**: `gen_random_bytes(18)`의 16진수(추측 불가) + 유효기간 + 재생성 시 이전 링크 무효. 로그인 전이면 토큰만 기기에 보관했다가 로그인 후 이어서 — Spring Security의 `SavedRequest`(로그인 후 원래 가려던 곳으로)와 같은 생각.
 - **복사본으로 담기**: 노트 항목은 원본 아이템을 참조하지 않고 제목·링크 등을 **복사**한다(`source_item_id`만 보관). 원본을 지워도 노트는 남고, 원본의 메모·스크린샷(개인정보)은 공유되지 않는다(RULE-06).
 - **`void` 작업의 성공 신호**: "성공하면 값, 실패하면 undefined"는 값이 없는 작업에서 성공·실패가 구분되지 않는다(직접 추가 후 입력칸이 안 비워진 결함). `{ ok: true, value } | { ok: false }`처럼 결과를 감싸면 컴파일러가 구분을 강제한다 — Java의 `Optional`/`Either`와 같은 이유.
+
+### 로그인 직후 이동 (AUTH-01·02, ITEM-03 웹 대체)
+
+```
+로그인 상태(useAuthRoute): loading → login → loading(프로필 조회) → onboarding → app
+_layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확정 상태 → 새 상태"로 목적지 결정
+  login → onboarding : /onboarding/profile      features/auth/auth-route.ts authTransitionTarget
+  login|onboarding → app : /
+  * → login : /login            처음 열기(직전 없음) : 주소 그대로
+  → 라우터 준비(useRootNavigationState().key) 후 setTimeout 0으로 router.replace
+```
+
+- **선언형 가드(Stack.Protected)의 함정**: "로그인 안 됐으면 이 화면들을 숨긴다"만 선언하면, 숨겨지는 순간 어디로 갈지는 라우터가 정한다. Spring Security의 `AuthenticationSuccessHandler`처럼 **로그인 성공 뒤 목적지는 명시적으로** 정하는 것이 안전하다(우리는 신규 가입자가 `/share`로 가는 결함을 겪었다).
+- **중간 상태를 상태로 치지 않기**: 로그인 → (프로필 조회 중) → 프로필 입력처럼 사이에 로딩이 끼면 "직전 상태"가 로딩이 된다. 마지막으로 확정된 상태를 `useRef`에 들고 비교한다.
+- **화면을 갈아 끼울 때의 타이밍**: 로딩 표시와 Stack을 번갈아 그리면 Stack이 새로 붙고, 그 직후 이동 명령은 라우터 준비 전이거나 라우터 자체 이동에 덮일 수 있다 → 준비 신호를 기다렸다가 다음 틱에 이동.
+- **웹의 "콜드 스타트"**: 네이티브 앱은 종료 후 다시 열 때가 콜드 스타트지만 웹은 새로고침·새 탭·로그인 리다이렉트가 모두 콜드 스타트다. "앱을 열 때마다 하는 일"(ITEM-03 게이트)은 웹에서 훨씬 자주 일어나 방해가 될 수 있다.
+- **배포와 같은 조건으로 재현하기**: 개발 서버(Metro)와 정적 빌드(SSG)는 동작이 다를 수 있다. `build:web` 결과를 Vercel과 같은 규칙(cleanUrls·rewrite)으로 띄우고, 로그인 세션은 저장소에 넣거나 탭 간 동기화 신호(BroadcastChannel)로 흉내 내 재현했다.
 
 ---
 
