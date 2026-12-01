@@ -9,6 +9,9 @@ import { CategoryManager, type CategoryManagerProps } from '../components/catego
 
 const cats = (names: string[]) => names.map((name, i) => ({ id: `c${i}`, name, sort_order: i }));
 
+// 30개 행을 여러 번 그리는 테스트가 있어, 다른 테스트와 함께 돌 때 기본 5초를 넘긴 적이 있다 (2026-12-01)
+jest.setTimeout(20_000);
+
 async function renderManager(over: Partial<CategoryManagerProps> = {}) {
   const calls = { add: [] as string[], rename: [] as [string, string][], del: [] as string[], move: [] as [string, number][] };
   const props: CategoryManagerProps = {
