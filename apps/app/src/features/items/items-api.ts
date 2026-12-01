@@ -15,7 +15,7 @@ import { supabase } from '@/lib/supabase/client';
 import { categoriesCacheKey, parseCachedCategories } from './category-cache';
 import { sendOp } from './item-remote';
 import { toggleDone } from './item-rules';
-import { ITEM_COLUMNS, type Category, type Item, type ItemCreate, type ItemPatch } from './types';
+import { ITEM_COLUMNS, type Category, type Item, type ItemCreate, type ItemPatch, type MetaPatch } from './types';
 
 const itemsKey = (userId: string | undefined) => ['items', userId] as const;
 const categoriesKey = (userId: string | undefined) => ['categories', userId] as const;
@@ -95,7 +95,7 @@ export async function createItem(userId: string, data: Omit<ItemCreate, 'id'>): 
   return id;
 }
 
-export function updateItem(userId: string, id: string, data: ItemPatch) {
+export function updateItem(userId: string, id: string, data: ItemPatch & MetaPatch) {
   return addOp({ opId: randomUUID(), kind: 'update', id, userId, at: now(), data });
 }
 

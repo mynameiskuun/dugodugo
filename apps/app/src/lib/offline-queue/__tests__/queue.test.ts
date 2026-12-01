@@ -130,6 +130,7 @@ function serverItem(id: string, over: Partial<Item> = {}): Item {
     status: 'ready',
     created_at: '2026-11-01T00:00:00.000Z',
     og_image_url: null,
+    og_title_suggestion: null,
     ...over,
   };
 }
@@ -196,5 +197,24 @@ describe('SHARE-07 applyOps (대기 중 변경을 화면에 즉시 반영)', () 
     const server = [serverItem('s1')];
     applyOps(server, [update('s1', { title: '변경' })], U);
     expect(server[0].title).toBe('서버 s1');
+  });
+});
+
+describe('PREVIEW-01 미리보기 메타데이터도 대기열로 저장한다', () => {
+  it('업로드 전 새 아이템에 도착한 og 값은 생성 요청에 합쳐진다 (요청 1번)', () => {
+    const meta = { og_image_url: 'https://i.ytimg.com/a.jpg', og_title_suggestion: '제목 제안' };
+    const ops = enqueue(enqueue([], create('a')), update('a', meta));
+    expect(ops).toHaveLength(1);
+    expect(ops[0]).toMatchObject({ kind: 'create', data: meta });
+  });
+
+  it('업로드 전 새 아이템에도 og 이미지·제목 제안이 화면에 보인다 (제목은 비어 있는 채 pending)', () => {
+    const rows = applyOps([], [create('a', { og_image_url: 'https://i.ytimg.com/a.jpg', og_title_suggestion: '제안' })], U);
+    expect(rows[0]).toMatchObject({ og_image_url: 'https://i.ytimg.com/a.jpg', og_title_suggestion: '제안', title: null, status: 'pending' });
+  });
+
+  it('og 값 수정이 사용자가 입력한 제목·상태를 바꾸지 않는다', () => {
+    const rows = applyOps([serverItem('s1', { title: '내 제목' })], [update('s1', { og_title_suggestion: '다른 제목' })], U);
+    expect(rows[0]).toMatchObject({ title: '내 제목', status: 'ready', og_title_suggestion: '다른 제목' });
   });
 });

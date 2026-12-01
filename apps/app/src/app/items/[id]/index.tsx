@@ -11,6 +11,7 @@ import { formatDate } from '@/features/items/format-date';
 import { doneLabel } from '@/features/items/item-rules';
 import { deleteItem, toggleItemDone, useCategories, useItem } from '@/features/items/items-api';
 import { platformLabel } from '@/features/items/platform-label';
+import { Thumbnail } from '@/features/preview/components/thumbnail';
 import { useTheme } from '@/hooks/use-theme';
 
 /** S-DETAIL: 상세, RECORD-01 완료 토글, ITEM-07 삭제(확인 시트), ITEM-08 원본 열기(웹: 새 탭) */
@@ -43,6 +44,7 @@ export default function ItemDetailScreen() {
   return (
     <ThemedView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
+        <Thumbnail item={item} variant="detail" />
         {item.status === 'pending' ? (
           <View style={styles.pendingBox}>
             <ThemedText type="smallBold" style={styles.badgeText}>

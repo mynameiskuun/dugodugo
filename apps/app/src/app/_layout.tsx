@@ -12,6 +12,7 @@ import type { AuthRoute } from '@/features/auth/auth-route';
 import { pendingCount } from '@/features/items/item-filters';
 import { useItems, useItemSync } from '@/features/items/items-api';
 import { badgeValue } from '@/features/items/pending-badge';
+import { useOpenMetadataBackfill } from '@/features/preview/use-open-metadata';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { setAppBadge } from '@/lib/app-badge';
 
@@ -35,7 +36,7 @@ function AuthGatedStack() {
   const appUserId = route === 'app' ? userId : undefined;
   // SHARE-07: 앱에 들어온(프로필까지 있는) 사용자의 오프라인 대기열만 업로드한다
   useItemSync(appUserId);
-  usePendingBadge(appUserId, route);
+  useItemsSideEffects(appUserId, route);
 
   if (route === 'loading') {
     return (
@@ -84,13 +85,18 @@ function AuthGatedStack() {
   );
 }
 
-/** ITEM-05: 앱 아이콘 배지 = pending 개수, 바뀌면 바로 갱신. 로그아웃하면 지운다 */
-function usePendingBadge(userId: string | undefined, route: AuthRoute) {
+/**
+ * 아이템 목록에 따라 도는 일:
+ * - ITEM-05 앱 아이콘 배지 = pending 개수, 바뀌면 바로 갱신. 로그아웃하면 지운다
+ * - PREVIEW-01 og 값이 없는 개방형 아이템의 og 이미지·제목 제안 채우기 (서버 목록을 받은 뒤)
+ */
+function useItemsSideEffects(userId: string | undefined, route: AuthRoute) {
   const { items, fetched } = useItems(userId);
   const value = badgeValue({ route, userId, fetched, count: pendingCount(items) });
   useEffect(() => {
     if (value !== null) void setAppBadge(value);
   }, [value]);
+  useOpenMetadataBackfill(userId, items, fetched);
 }
 
 const styles = StyleSheet.create({
