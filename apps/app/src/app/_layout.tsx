@@ -6,11 +6,14 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
-import { profileStateFrom, resolveAuthRoute } from '@/features/auth/auth-route';
-import { useMyProfile } from '@/features/auth/profile-api';
-import { signOut, startSessionListener, useSession } from '@/features/auth/session';
-import { useItemSync } from '@/features/items/items-api';
+import { signOut, startSessionListener } from '@/features/auth/session';
+import { useAuthRoute } from '@/features/auth/use-auth-route';
+import type { AuthRoute } from '@/features/auth/auth-route';
+import { pendingCount } from '@/features/items/item-filters';
+import { useItems, useItemSync } from '@/features/items/items-api';
+import { badgeValue } from '@/features/items/pending-badge';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { setAppBadge } from '@/lib/app-badge';
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -28,15 +31,11 @@ export default function RootLayout() {
 /** AUTH-01/02: 로그인 → 프로필 입력 → 앱. 권한 자체는 서버 RLS가 강제하고, 여기서는 화면 이동만 정한다. */
 function AuthGatedStack() {
   useEffect(() => startSessionListener(), []);
-  const { session, ready } = useSession();
-  const profile = useMyProfile(session?.user.id);
-  const route = resolveAuthRoute({
-    sessionReady: ready,
-    signedIn: !!session,
-    profile: profileStateFrom({ data: profile.data, isError: profile.isError }),
-  });
+  const { route, userId, retryProfile } = useAuthRoute();
+  const appUserId = route === 'app' ? userId : undefined;
   // SHARE-07: 앱에 들어온(프로필까지 있는) 사용자의 오프라인 대기열만 업로드한다
-  useItemSync(route === 'app' ? session?.user.id : undefined);
+  useItemSync(appUserId);
+  usePendingBadge(appUserId, route);
 
   if (route === 'loading') {
     return (
@@ -50,7 +49,7 @@ function AuthGatedStack() {
     return (
       <ThemedView style={styles.center}>
         <ThemedText accessibilityRole="alert">계정 정보를 불러오지 못했어요</ThemedText>
-        <Pressable accessibilityRole="button" onPress={() => profile.refetch()} style={styles.retry}>
+        <Pressable accessibilityRole="button" onPress={retryProfile} style={styles.retry}>
           <ThemedText type="linkPrimary">다시 시도</ThemedText>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={() => signOut()} style={styles.retry}>
@@ -66,11 +65,11 @@ function AuthGatedStack() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={route === 'app'}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="share" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" options={{ headerShown: true, title: '설정' }} />
         <Stack.Screen name="items/new" options={{ headerShown: true, title: '링크 추가' }} />
         <Stack.Screen name="items/[id]/index" options={{ headerShown: true, title: '상세' }} />
         <Stack.Screen name="items/[id]/edit" options={{ headerShown: true, title: '정보 수정' }} />
+        <Stack.Screen name="items/[id]/input" options={{ headerShown: true, title: '정보 입력' }} />
       </Stack.Protected>
       <Stack.Protected guard={route === 'onboarding'}>
         <Stack.Screen name="onboarding/profile" />
@@ -78,8 +77,20 @@ function AuthGatedStack() {
       <Stack.Protected guard={route === 'login'}>
         <Stack.Screen name="login" />
       </Stack.Protected>
+      {/* 공유 수신은 로그아웃 상태에서도 열려야 받은 내용을 보관할 수 있다 (AUTH-03 웹 대응). 화면 안에서 상태별로 처리.
+          로그인 상태가 바뀔 때 이동 대상(첫 화면)이 되지 않게 맨 뒤에 둔다 */}
+      <Stack.Screen name="share" />
     </Stack>
   );
+}
+
+/** ITEM-05: 앱 아이콘 배지 = pending 개수, 바뀌면 바로 갱신. 로그아웃하면 지운다 */
+function usePendingBadge(userId: string | undefined, route: AuthRoute) {
+  const { items, fetched } = useItems(userId);
+  const value = badgeValue({ route, userId, fetched, count: pendingCount(items) });
+  useEffect(() => {
+    if (value !== null) void setAppBadge(value);
+  }, [value]);
 }
 
 const styles = StyleSheet.create({
