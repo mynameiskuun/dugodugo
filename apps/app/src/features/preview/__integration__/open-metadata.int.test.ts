@@ -45,7 +45,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  if (userId) await admin.auth.admin.deleteUser(userId);
+  if (userId) {
+    const { error } = await admin.auth.admin.deleteUser(userId);
+    if (error) throw new Error(`테스트 사용자 삭제 실패: ${error.message}`);
+  }
 });
 
 const fnUrl = `${status.API_URL}/functions/v1/${OPEN_METADATA_FUNCTION}`;
