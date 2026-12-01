@@ -29,7 +29,8 @@ export default function SearchScreen() {
 
   function open(row: SearchRow) {
     if (row.kind === 'item') router.push({ pathname: '/items/[id]', params: { id: row.id } });
-    else router.push('/notes'); // 공유 노트 상세는 M7
+    else if (row.kind === 'note_item' && row.note_id) router.push({ pathname: '/notes/[id]/items/[itemId]', params: { id: row.note_id, itemId: row.id } });
+    else if (row.note_id) router.push({ pathname: '/notes/[id]', params: { id: row.note_id } });
   }
 
   return (
