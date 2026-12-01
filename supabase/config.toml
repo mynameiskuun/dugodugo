@@ -410,6 +410,10 @@ deno_version = 2
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
+# PREVIEW-01 개방형 og 메타데이터 조회. 로그인한 사용자 JWT가 있어야 호출된다 (남이 서버를 프록시처럼 쓰지 못하게)
+[functions.fetch_open_metadata]
+verify_jwt = true
+
 [analytics]
 enabled = true
 port = 54327
