@@ -40,6 +40,7 @@ self.addEventListener('activate', (event) => {
 /** 동적 경로(/items/abc)를 내보낸 파일 키(/items/[id])로 바꿔 캐시에서 찾는다 */
 const DYNAMIC = [
   [/^\/items\/[^/]+\/edit\/?$/, '/items/[id]/edit'],
+  [/^\/items\/[^/]+\/input\/?$/, '/items/[id]/input'],
   [/^\/items\/[^/]+\/?$/, '/items/[id]'],
 ];
 
