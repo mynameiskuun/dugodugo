@@ -11,6 +11,8 @@ import { ThumbnailImage } from './thumbnail-image';
 type Props = {
   item: Pick<Item, 'url' | 'platform' | 'is_closed' | 'og_image_url'>;
   variant: 'card' | 'detail';
+  /** PREVIEW-05 ① 첫 번째 스크린샷 (서명 URL 또는 업로드 전 기기 이미지) */
+  firstShotUri?: string | null;
 };
 
 type LoadState = { uri: string; status: 'loaded' | 'failed' } | null;
@@ -19,9 +21,9 @@ type LoadState = { uri: string; status: 'loaded' | 'failed' } | null;
  * PREVIEW-05 우선순위로 고른 썸네일. 이미지가 없거나, 로드에 실패하거나, 10초 안에 뜨지 않으면
  * PREVIEW-03 플랫폼 블록(플랫폼 색 + 플랫폼명). 장식용이라 스크린리더에서는 숨긴다(카드 글자에 플랫폼명이 있음).
  */
-export function Thumbnail({ item, variant }: Props) {
+export function Thumbnail({ item, variant, firstShotUri }: Props) {
   const devicePreviewUri = useDevicePreview(item.url, item.is_closed);
-  const choice = pickThumbnail({ devicePreviewUri, ogImageUrl: item.og_image_url, isClosed: item.is_closed });
+  const choice = pickThumbnail({ firstShotUri, devicePreviewUri, ogImageUrl: item.og_image_url, isClosed: item.is_closed });
   const uri = choice.kind === 'image' ? choice.uri : null;
   const [load, setLoad] = useState<LoadState>(null);
 

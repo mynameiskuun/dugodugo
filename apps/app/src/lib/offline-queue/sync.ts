@@ -178,7 +178,12 @@ export function createSync({
     store.setState((s) => ({ dropped: s.dropped.filter((o) => o.userId !== userId) }));
   }
 
-  return { store, addOp, flush, start, idle, dismissDropped };
+  /** 저장된 대기열을 다 불러올 때까지 기다린다 — 그 전에 대기열을 근거로 무언가를 지우면 안 된다 (기기 이미지 정리) */
+  function ready(): Promise<void> {
+    return hydrate();
+  }
+
+  return { store, addOp, flush, start, idle, dismissDropped, ready };
 }
 
 const appSync = createSync({ storage: queueStorage });
@@ -187,3 +192,4 @@ export const useOfflineQueue = appSync.store;
 export const addOp = appSync.addOp;
 export const startSync = appSync.start;
 export const dismissDropped = appSync.dismissDropped;
+export const queueReady = appSync.ready;

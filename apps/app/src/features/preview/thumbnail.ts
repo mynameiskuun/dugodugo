@@ -9,7 +9,7 @@ export type ThumbnailChoice = { kind: 'image'; uri: string; source: ThumbnailSou
 
 /**
  * ① 첫 번째 스크린샷 ② 기기 미리보기 이미지 ③ 서버 og 이미지(개방형만) ④ 플랫폼 블록.
- * 스크린샷은 M5, 기기 미리보기는 네이티브(웹은 CORS로 불가, web-mvp PREVIEW-02)라 지금 웹에서는 ③·④만 나온다.
+ * 스크린샷(M5: 서명 URL, 업로드 전이면 blob: 기기 이미지) → 기기 미리보기(네이티브만, 웹은 CORS로 불가) → og → 블록.
  */
 export function pickThumbnail({
   firstShotUri,
@@ -22,7 +22,7 @@ export function pickThumbnail({
   ogImageUrl?: string | null;
   isClosed: boolean;
 }): ThumbnailChoice {
-  if (firstShotUri) return { kind: 'image', uri: firstShotUri, source: 'shot' };
+  if (firstShotUri && /^(https?:|blob:|file:|data:image\/)/i.test(firstShotUri)) return { kind: 'image', uri: firstShotUri, source: 'shot' };
   if (devicePreviewUri) return { kind: 'image', uri: devicePreviewUri, source: 'device' };
   // 폐쇄형에는 og 값이 있을 수 없다(DB 제약). 값이 섞여 들어와도 쓰지 않는다 (RULE-01)
   if (ogImageUrl && !isClosed && /^https?:\/\//i.test(ogImageUrl)) return { kind: 'image', uri: ogImageUrl, source: 'og' };

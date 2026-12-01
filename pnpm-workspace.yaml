@@ -5,3 +5,4 @@ packages:
 allowBuilds:
   supabase: true          # Supabase CLI 바이너리 다운로드
   "@parcel/watcher": false  # prebuilt 바이너리 사용
+  tesseract.js: false      # 설치 스크립트는 후원 안내(opencollective)뿐 — 실행 불필요

@@ -1,5 +1,5 @@
 import { Link, router } from 'expo-router';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -16,6 +16,9 @@ import { pendingIdsOf, planHomeEntry, useInputGate } from '@/features/items/inpu
 import { STATUS_FILTERS, categoryChips, filterItems, pendingCount, resolveCategoryFilter } from '@/features/items/item-filters';
 import { useCategories, useItems } from '@/features/items/items-api';
 import { readStashedShare } from '@/features/share/pending-share';
+import { useShotPicker } from '@/features/shots/components/shot-picker';
+import { addShotsMessage } from '@/features/shots/shot-limits';
+import { createShotItem, firstShots, useShots, useShotUris } from '@/features/shots/shots-api';
 import { useTheme } from '@/hooks/use-theme';
 import { dismissDropped, useOfflineQueue } from '@/lib/offline-queue/sync';
 
@@ -36,6 +39,22 @@ export default function HomeScreen() {
   const waiting = useOfflineQueue((s) => s.ops.filter((o) => o.userId === userId).length);
   const dropped = useOfflineQueue((s) => s.dropped.filter((o) => o.userId === userId).length);
   const queueReady = useOfflineQueue((s) => s.hydrated);
+  // PREVIEW-05 ① 카드 썸네일 = 아이템별 첫 스크린샷
+  const firsts = firstShots(useShots(userId));
+  const shotUris = useShotUris(firsts);
+  const firstShotUri = useMemo(() => new Map(firsts.map((s) => [s.item_id, shotUris[s.id]])), [firsts, shotUris]);
+  // SHOT-05 스크린샷만으로 저장 → 제목 입력(S-INPUT)
+  const [shotMessage, setShotMessage] = useState<string | null>(null);
+  const shotPicker = useShotPicker(async (files) => {
+    if (!userId) return;
+    try {
+      const result = await createShotItem(userId, files);
+      setShotMessage(addShotsMessage(result));
+      if (result.id) router.push({ pathname: '/items/[id]/input', params: { id: result.id, via: 'card' } });
+    } catch {
+      setShotMessage('스크린샷을 저장하지 못했어요. 다시 시도해 주세요');
+    }
+  });
 
   // 로그인 전에 받아 둔 공유가 있으면 먼저 저장한다 (AUTH-03 웹 대응). 아니면 ITEM-03 앱 실행 게이트
   const ready = !!userId && fetched && queueReady;
@@ -62,6 +81,12 @@ export default function HomeScreen() {
             <Link href="/items/new" style={styles.headerLink} accessibilityLabel="링크 추가">
               <ThemedText type="linkPrimary">+ 링크 추가</ThemedText>
             </Link>
+            {shotPicker.supported ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="스크린샷으로 저장" onPress={shotPicker.open} style={styles.headerLink}>
+                <ThemedText type="linkPrimary">+ 스크린샷</ThemedText>
+              </Pressable>
+            ) : null}
+            {shotPicker.element}
             <Link href="/settings" style={styles.headerLink} accessibilityLabel="설정">
               <ThemedText type="link">설정</ThemedText>
             </Link>
@@ -81,6 +106,11 @@ export default function HomeScreen() {
             <ThemedText type="small">저장하지 못한 변경이 {dropped}건 있어요 (닫기)</ThemedText>
           </Pressable>
         )}
+        {shotMessage ? (
+          <Pressable accessibilityRole="button" onPress={() => setShotMessage(null)} style={styles.banner}>
+            <ThemedText type="small">{shotMessage} (닫기)</ThemedText>
+          </Pressable>
+        ) : null}
         <PendingBanner count={pending} />
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsScroll}>
@@ -121,6 +151,7 @@ export default function HomeScreen() {
                 item={item}
                 categoryName={item.category_id ? (categoryName.get(item.category_id) ?? null) : null}
                 timeZone={timeZone}
+                firstShotUri={firstShotUri.get(item.id)}
               />
             )}
             ListEmptyComponent={
