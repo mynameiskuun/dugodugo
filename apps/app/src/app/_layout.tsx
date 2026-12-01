@@ -69,7 +69,8 @@ function AuthGatedStack() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={route === 'app'}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="settings" options={{ headerShown: true, title: '설정' }} />
+        <Stack.Screen name="settings" options={{ headerShown: true, title: '마이페이지' }} />
+        <Stack.Screen name="categories" options={{ headerShown: true, title: '카테고리 관리' }} />
         <Stack.Screen name="items/new" options={{ headerShown: true, title: '링크 추가' }} />
         <Stack.Screen name="items/[id]/index" options={{ headerShown: true, title: '상세' }} />
         <Stack.Screen name="items/[id]/edit" options={{ headerShown: true, title: '정보 수정' }} />

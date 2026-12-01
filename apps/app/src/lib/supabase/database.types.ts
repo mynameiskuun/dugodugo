@@ -438,6 +438,9 @@ isOneToOne: false
 "note_id_of_item":
 { Args: { "p_note_item_id": string }; Returns: string
                            },
+"reorder_categories":
+{ Args: { "ids": (string)[] }; Returns: undefined
+                           },
 "shares_note_with":
 { Args: { "p_user_id": string }; Returns: boolean
                            }
