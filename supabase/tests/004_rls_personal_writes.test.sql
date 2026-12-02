@@ -2,7 +2,7 @@
 -- (test-reviewer 지적: profiles_insert·dismissed_merges·reminders/push_tokens with check·update/delete 공백)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(26);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a@test.local'),
@@ -75,8 +75,8 @@ select throws_ok(
 select throws_ok(
   $$insert into public.reminders (item_id, user_id, type, every_days, next_fire_at)
     values ('11111111-0000-0000-0000-000000000002', 'bbbbbbbb-0000-0000-0000-000000000002', 'repeat', 7, now() + interval '7 days')$$,
-  '23503', null,
-  'REM: 본인 명의라도 타인 아이템에는 알림을 만들 수 없다 (복합 FK)'
+  '42501', null,
+  'REM(M8): 본인 명의라도 알림을 직접 만들 수 없다 — set_reminder로만 (타인 아이템 거부는 016에서)'
 );
 select throws_ok(
   $$insert into public.push_tokens (user_id, token, platform) values ('aaaaaaaa-0000-0000-0000-000000000001', 'stolen', 'web')$$,
@@ -87,7 +87,11 @@ update public.categories set name = '탈취' where user_id = 'aaaaaaaa-0000-0000
 delete from public.categories where user_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 update public.item_shots set storage_path = 'b/evil.jpg' where id = '55555555-0000-0000-0000-000000000001';
 delete from public.item_shots where id = '55555555-0000-0000-0000-000000000001';
-update public.reminders set enabled = false where id = '66666666-0000-0000-0000-000000000001';
+select throws_ok(
+  $$update public.reminders set enabled = false where id = '66666666-0000-0000-0000-000000000001'$$,
+  '42501', null,
+  'REM(M8): 알림을 직접 바꿀 수 없다 (발송 시각 조작 방지 — set_reminder로만)'
+);
 delete from public.reminders where id = '66666666-0000-0000-0000-000000000001';
 delete from public.dismissed_merges where user_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 reset role;

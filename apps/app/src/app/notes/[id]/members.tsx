@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ThemedText } from '@/components/themed-text';
@@ -12,14 +12,14 @@ import { formatDate } from '@/features/items/format-date';
 import { Avatar } from '@/features/notes/components/avatar';
 import { can, checkNoteTitle, inviteUrl, NOTE_ERROR, NOTE_MEMBER_MAX, type NoteError } from '@/features/notes/note-rules';
 import { useNote, useNoteAction } from '@/features/notes/notes-api';
-import { createInvite, deleteNote, leaveNote, removeMember, renameNote, transferOwnership, type NoteMember } from '@/features/notes/notes-request';
+import { createInvite, deleteNote, leaveNote, removeMember, renameNote, setNotePush, transferOwnership, type NoteMember } from '@/features/notes/notes-request';
 import { useTheme } from '@/hooks/use-theme';
 import { canShareLink, copyLink, shareLink } from '@/lib/share-link';
 import { supabase } from '@/lib/supabase/client';
 
 type Confirm = { kind: 'kick' | 'transfer'; member: NoteMember } | { kind: 'leave' | 'delete' } | null;
 
-/** 노트 멤버·초대·설정: NOTE-02 초대 링크(7일, 다시 만들면 이전 링크 무효), NOTE-11 내보내기·소유권 이전·나가기·삭제, 이름 변경 */
+/** 노트 멤버·초대·설정: NOTE-10 노트별 알림 끄기, NOTE-02 초대 링크(7일, 다시 만들면 이전 링크 무효), NOTE-11 내보내기·소유권 이전·나가기·삭제, 이름 변경 */
 export default function NoteMembersScreen() {
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -145,6 +145,23 @@ export default function NoteMembersScreen() {
               ) : null}
             </View>
           ))}
+        </View>
+
+        {/* NOTE-10 노트별 활동 알림 끄기 (본인 설정) */}
+        <View style={styles.section}>
+          <ThemedText type="smallBold">알림</ThemedText>
+          <View style={[styles.member, { backgroundColor: theme.backgroundElement }]}>
+            <ThemedText style={styles.flex}>이 노트 활동 알림 받기</ThemedText>
+            <Switch
+              value={me.push_enabled}
+              disabled={action.busy}
+              accessibilityLabel="이 노트 활동 알림 받기"
+              onValueChange={(on) => void action.run(() => setNotePush(supabase, userId, n.id, on))}
+            />
+          </View>
+          <ThemedText type="small" themeColor="textSecondary">
+            다른 멤버가 항목을 추가하거나 댓글을 남기면 10분마다 묶어서 알려 드려요
+          </ThemedText>
         </View>
 
         {can(role, 'rename') ? (

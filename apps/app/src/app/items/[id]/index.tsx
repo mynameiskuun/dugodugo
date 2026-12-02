@@ -18,6 +18,7 @@ import { LinkConnect } from '@/features/clipboard/components/link-connect';
 import { parseShareNote, SHARE_NOTE_TEXT } from '@/features/share/share-images';
 import { AddToNote } from '@/features/notes/components/add-to-note';
 import { refreshNote, useMyNotes } from '@/features/notes/notes-api';
+import { ReminderSection } from '@/features/reminders/components/reminder-section';
 import { addFromItem, NoteActionError } from '@/features/notes/notes-request';
 import { ItemShots } from '@/features/shots/components/item-shots';
 import { firstShots, useShots, useShotUris } from '@/features/shots/shots-api';
@@ -25,7 +26,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useOfflineQueue } from '@/lib/offline-queue/sync';
 import { supabase } from '@/lib/supabase/client';
 
-/** S-DETAIL: 상세, RESURF-02 본 시각 기록, RECORD-01 완료 토글, ITEM-07 삭제(확인 시트), ITEM-08 원본 열기(웹: 새 탭) */
+/** S-DETAIL: 상세(알림 탭 → 여기, REM-05), S-REM 알림 설정, RESURF-02 본 시각 기록, RECORD-01 완료 토글, ITEM-07 삭제(확인 시트), ITEM-08 원본 열기(웹: 새 탭) */
 export default function ItemDetailScreen() {
   const theme = useTheme();
   const { id, note: noteParam } = useLocalSearchParams<{ id: string; note?: string }>();
@@ -122,6 +123,9 @@ export default function ItemDetailScreen() {
             }
           }}
         />
+
+        {/* S-REM 알림 설정 (REM-01·02·07·09) */}
+        <ReminderSection userId={userId} itemId={item.id} timeZone={timeZone} uploading={uploading} />
 
         {item.memo ? (
           <View style={[styles.row, { backgroundColor: theme.backgroundElement }]}>

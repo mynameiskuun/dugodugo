@@ -3,7 +3,7 @@
 -- 로컬 CLI는 자동 권한을 주므로, 기대 권한을 정확히 단언해야 스테이징과 같은 상태임을 보장할 수 있다.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(31);
 
 -- ── authenticated: 테이블 단위 권한 (TRUNCATE·REFERENCES·TRIGGER 없음). 컬럼 단위는 아래 set_eq
 select table_privs_are('public', 'categories', 'authenticated', array['SELECT','INSERT','UPDATE','DELETE'],
@@ -12,8 +12,10 @@ select table_privs_are('public', 'items', 'authenticated', array['SELECT','INSER
   'GRANT(PRD 8장) items: 본인 데이터 전체 권한');
 select table_privs_are('public', 'item_shots', 'authenticated', array['SELECT','INSERT','UPDATE','DELETE'],
   'GRANT(PRD 8장) item_shots: 본인 데이터 전체 권한');
-select table_privs_are('public', 'reminders', 'authenticated', array['SELECT','INSERT','UPDATE','DELETE'],
-  'GRANT(PRD 8장) reminders: 본인 데이터 전체 권한');
+select table_privs_are('public', 'reminders', 'authenticated', array['SELECT','DELETE'],
+  'GRANT(REM-01·02) reminders: 조회·끄기(삭제)만 — 만들기·바꾸기는 set_reminder로만 (발송 시각을 직접 넣지 못하게)');
+select table_privs_are('public', 'note_push_state', 'authenticated', array[]::text[],
+  'GRANT(NOTE-10) note_push_state: 서버 전용 (노트 푸시 묶음 상태)');
 select table_privs_are('public', 'dismissed_merges', 'authenticated', array['SELECT','INSERT','UPDATE','DELETE'],
   'GRANT dismissed_merges: 본인 데이터 전체 권한');
 select table_privs_are('public', 'push_tokens', 'authenticated', array['SELECT','INSERT','UPDATE','DELETE'],
@@ -62,7 +64,7 @@ select set_eq(
   $$select c.relname::text from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','p','v','m','f')$$,
   array['categories','items','item_shots','reminders','dismissed_merges','push_tokens','profiles',
         'reminder_deliveries','notes','note_members','note_invites','note_items','note_item_likes',
-        'note_comments','note_activities'],
+        'note_comments','note_activities','note_push_state'],
   'GRANT: public 테이블·뷰 목록이 권한 단언 대상과 일치'
 );
 
@@ -88,7 +90,7 @@ select is_empty(
 select set_eq(
   $$select p.proname::text from pg_proc p
     where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'EXECUTE')$$,
-  array['is_note_member','is_note_owner','note_id_of_item','shares_note_with','merge_items','reorder_categories','search','create_invite','invite_info','accept_invite','update_note_memo','transfer_ownership','my_notes'],
+  array['is_note_member','is_note_owner','note_id_of_item','shares_note_with','merge_items','reorder_categories','search','create_invite','invite_info','accept_invite','update_note_memo','transfer_ownership','my_notes','set_reminder'],
   'GRANT authenticated: RLS 헬퍼 + merge_items(CLIP-03)·reorder_categories(CAT-02)·search(SEARCH)·노트 RPC(M7) 만 실행 가능 (트리거 함수는 API로 호출 불가)'
 );
 select is_empty(

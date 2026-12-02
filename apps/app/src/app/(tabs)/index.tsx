@@ -13,13 +13,16 @@ import { ItemCard } from '@/features/items/components/item-card';
 import { PendingBanner } from '@/features/items/components/pending-banner';
 import { ResurfaceStrip } from '@/features/items/components/resurface-strip';
 import { useHomeFilter } from '@/features/items/filter-store';
-import { pendingIdsOf, planHomeEntry, useInputGate } from '@/features/items/input-gate';
+import { inputGate, pendingIdsOf, planHomeEntry } from '@/features/items/input-gate';
 import { STATUS_FILTERS, categoryChips, filterItems, pendingCount, resolveCategoryFilter } from '@/features/items/item-filters';
 import { useCategories, useItems } from '@/features/items/items-api';
 import { resurfaceItems, showResurface } from '@/features/items/resurface';
 import { ClipBanner } from '@/features/clipboard/components/clip-banner';
 import { MergeBanner } from '@/features/merge/components/merge-banner';
 import { useMergeSuggestion } from '@/features/merge/use-merge-suggestion';
+import { UpcomingStrip } from '@/features/reminders/components/upcoming-strip';
+import { homeUpcoming } from '@/features/reminders/reminder-rules';
+import { useReminders } from '@/features/reminders/reminders-api';
 import { clearStashedInvite, readStashedInvite } from '@/features/notes/pending-invite';
 import { readStashedShare } from '@/features/share/pending-share';
 import { useShotPicker } from '@/features/shots/components/shot-picker';
@@ -28,7 +31,7 @@ import { createShotItem, firstShots, useShots, useShotUris } from '@/features/sh
 import { useTheme } from '@/hooks/use-theme';
 import { dismissDropped, useOfflineQueue } from '@/lib/offline-queue/sync';
 
-/** S-HOME 보관함 — 헤더는 서비스 이름 MOA (CAT-03/04 필터, ITEM-02 배지, ITEM-04 배너, SHARE-07 업로드 대기 표시) */
+/** S-HOME 보관함 — 헤더는 서비스 이름 MOA (RESURF-03 다가오는 알림, CAT-03/04 필터, ITEM-02 배지, ITEM-04 배너, SHARE-07 업로드 대기 표시) */
 export default function HomeScreen() {
   const theme = useTheme();
   const userId = useSession((s) => s.session?.user.id);
@@ -45,6 +48,13 @@ export default function HomeScreen() {
   // RESURF-01: 화면을 연 시각 기준 (21일 계산이 렌더마다 바뀌지 않게)
   const [now] = useState(() => new Date());
   const resurface = useMemo(() => (showResurface(category, status) ? resurfaceItems(items, now) : []), [items, category, status, now]);
+  // RESURF-03 다가오는 알림 (14일 이내 최대 2개) — "다시 볼 때가 됐어요"와 같은 조건(필터 없음)에서만
+  const reminders = useReminders(userId);
+  const upcoming = useMemo(
+    () => (showResurface(category, status) ? homeUpcoming(reminders.data ?? [], now) : []),
+    [reminders.data, category, status, now],
+  );
+  const titleOf = useMemo(() => new Map(items.map((i) => [i.id, i.title])), [items]);
   const waiting = useOfflineQueue((s) => s.ops.filter((o) => o.userId === userId).length);
   const dropped = useOfflineQueue((s) => s.dropped.filter((o) => o.userId === userId).length);
   const queueReady = useOfflineQueue((s) => s.hydrated);
@@ -71,22 +81,16 @@ export default function HomeScreen() {
   // CLIP-03 병합 제안
   const merge = useMergeSuggestion(userId, items, allShots, ready);
   useEffect(() => {
-    const { go, gate } = planHomeEntry({
-      hasStash: !!readStashedShare(),
-      ready,
-      pendingIds: pendingIdsOf(items),
-      gate: useInputGate.getState(),
-    });
-    useInputGate.setState(gate, true);
-    // NOTE-02: 로그인 전에 연 초대 링크가 있으면 초대 화면으로 (받은 공유가 먼저, 입력 게이트보다 먼저)
+    const { go } = planHomeEntry({ hasStash: !!readStashedShare() });
+    // NOTE-02: 로그인 전에 연 초대 링크가 있으면 초대 화면으로 (받은 공유가 먼저)
+    // ITEM-03 웹 대체: 제목 없는 항목이 있어도 자동으로 S-INPUT으로 옮기지 않는다 — 배너 [지금 입력하기]
     const invite = ready && go?.type !== 'share' ? readStashedInvite() : null;
     if (go?.type === 'share') router.replace('/share');
     else if (invite) {
       clearStashedInvite();
       router.push({ pathname: '/invite/[token]', params: { token: invite } });
-    } else if (go?.type === 'input') router.push({ pathname: '/items/[id]/input', params: { id: go.id, via: 'gate' } });
-    // 판정은 세션당 한 번(게이트 상태가 보장) — 목록이 준비된 시점의 값으로 정한다
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }
+    // 목록이 준비된 시점에 한 번
   }, [ready]);
 
   return (
@@ -145,8 +149,15 @@ export default function HomeScreen() {
               <MergeBanner pair={merge.pair} busy={merge.busy} error={merge.error} onMerge={merge.merge} onDismiss={merge.dismiss} />
             ) : null}
           </View>
-          <PendingBanner count={pending} />
+          <PendingBanner
+            count={pending}
+            onStart={() => {
+              const first = inputGate.begin(pendingIdsOf(items));
+              if (first) router.push({ pathname: '/items/[id]/input', params: { id: first, via: 'gate' } });
+            }}
+          />
           <ResurfaceStrip items={resurface} now={now} />
+          <UpcomingStrip reminders={upcoming} titleOf={titleOf} timeZone={timeZone} />
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsScroll}>
             {chips.map((c) => (

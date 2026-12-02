@@ -142,27 +142,17 @@ describe('SHARE-06 처리 시작 시 할 일 (shareStart)', () => {
     expect(shareStart({ type: 'wait' })).toBeNull();
   });
 
-  it('AUTH-03: 로그인 전이면 받은 공유를 보관만 하고, 게이트는 건드리지 않는다', () => {
-    expect(shareStart({ type: 'signin', stash: reelShare, hasShare: true })).toEqual({
-      stash: reelShare,
-      clearStash: false,
-      skipGate: false,
-      next: 'none',
-    });
+  it('AUTH-03: 로그인 전이면 받은 공유를 보관만 한다', () => {
+    expect(shareStart({ type: 'signin', stash: reelShare, hasShare: true })).toEqual({ stash: reelShare, clearStash: false, next: 'none' });
   });
 
-  it('ITEM-03: 빈 /share나 공유 없는 로그인 안내에서는 게이트를 끄지 않는다 (pending이 있으면 앱 열 때 게이트)', () => {
-    expect(shareStart({ type: 'empty', clearStash: false })?.skipGate).toBe(false);
-    expect(shareStart({ type: 'signin', stash: null, hasShare: false })?.skipGate).toBe(false);
-  });
-
-  it('SHARE-09: 링크 공유는 게이트를 끄고 중복 확인부터', () => {
-    expect(shareStart(linkSave)).toEqual({ stash: null, clearStash: false, skipGate: true, next: 'check' });
+  it('SHARE-09: 링크 공유는 중복 확인부터', () => {
+    expect(shareStart(linkSave)).toEqual({ stash: null, clearStash: false, next: 'check' });
   });
 
   it('SHARE-06: 텍스트 공유는 바로 저장', () => {
     const text = planShare({ route: 'app', params: { text: '메모' }, stashed: null, queueReady: true });
-    expect(shareStart(text)).toMatchObject({ skipGate: true, next: 'save' });
+    expect(shareStart(text)).toMatchObject({ next: 'save' });
   });
 
   it('비어 있는 보관본은 지운다', () => {

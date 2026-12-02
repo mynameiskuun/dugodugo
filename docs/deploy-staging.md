@@ -99,6 +99,7 @@ Authentication → **URL Configuration**
    | `EXPO_PUBLIC_SUPABASE_URL` | `https://<ref>.supabase.co` |
    | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Publishable key (`sb_publishable_...`) |
    | `ENABLE_EXPERIMENTAL_COREPACK` | `1` (루트 `package.json`의 `packageManager` pnpm 버전을 쓰게 함) |
+   | `EXPO_PUBLIC_VAPID_PUBLIC_KEY` | M8 웹 푸시 **공개키** (6-1). 비밀키를 넣으면 빌드 검사가 막는다 |
 
    - `EXPO_PUBLIC_*`는 번들에 그대로 들어가는 공개 값이다. **secret / service_role 키는 넣지 않는다.**
    - `EXPO_PUBLIC_DEV_LOGIN_PASSWORD`는 넣지 않는다 (개발용 테스트 로그인은 운영 빌드·클라우드 주소에서 어차피 숨겨진다).
@@ -125,6 +126,29 @@ Authentication → **URL Configuration**
 - Edge Function(`supabase/functions/*`, 예: M4 `fetch_open_metadata`)도 같은 job이 `supabase functions deploy --use-api`로 배포한다. 함수별 설정(`verify_jwt`)은 `supabase/config.toml`의 `[functions.<이름>]`. 배포 확인: 대시보드 Edge Functions → Logs에서 `{"fn":"fetch_open_metadata",…}` 줄(호스트·결과만 남김).
 - 로그인 직후 `42501 permission denied for table …` = 테이블 GRANT 누락. 2026-05-30 이후 만든 Supabase 프로젝트는 `public` 테이블에 자동 권한을 주지 않으므로(2026-10-30부터 기존 프로젝트도) 새 테이블·함수는 마이그레이션에서 `grant`를 명시한다 (`20261201100000_explicit_table_grants.sql` 참고).
 - 스테이징 DB에는 실제 계정이 쌓인다. 테스트 후 정리는 대시보드 Authentication → Users에서 삭제(프로필·아이템은 cascade 삭제).
+
+## 6-1. M8 알림 발송 설정 (웹 푸시, 처음 한 번)
+
+알림은 pg_cron(1분) → `run_dispatch()` → Edge Function `dispatch_notifications` → 브라우저 푸시 서비스로 나간다. 아래 값이 없으면 `run_dispatch()`는 아무것도 하지 않는다(알림 기록·화면은 동작, 푸시만 안 감).
+
+1. **VAPID 키쌍 만들기** (스테이징 전용, 로컬 키를 재사용하지 않는다). 저장소 루트에서 — 값은 화면에만 나오고 파일로 남지 않는다:
+   ```powershell
+   node -e "const c=require('crypto');const k=c.generateKeyPairSync('ec',{namedCurve:'prime256v1'});const p=k.publicKey.export({format:'jwk'}),s=k.privateKey.export({format:'jwk'});console.log('PUBLIC='+Buffer.concat([Buffer.from([4]),Buffer.from(p.x,'base64url'),Buffer.from(p.y,'base64url')]).toString('base64url'));console.log('PRIVATE='+s.d)"
+   ```
+   - 비밀키는 비밀번호 관리자에 보관. **키를 바꾸면 기존 구독이 모두 무효**가 되므로(사용자가 다시 [알림 켜기]) 함부로 바꾸지 않는다.
+2. **함수 시크릿** (대시보드 Edge Functions → Secrets, 또는 아래 명령. 값은 직접 입력):
+   ```powershell
+   pnpm exec supabase secrets set --project-ref <ref> VAPID_PUBLIC_KEY=<공개키> VAPID_PRIVATE_KEY=<비밀키> VAPID_SUBJECT=mailto:<운영 연락 메일> DISPATCH_SECRET=<임의의 긴 값>
+   ```
+   - `DISPATCH_SECRET`은 32자 이상 무작위 값(예: 비밀번호 관리자 생성). `PUSH_ALLOW_HTTP_ENDPOINTS`는 **넣지 않는다**(로컬 테스트 전용).
+3. **Vault** (대시보드 SQL Editor에서 한 번. 같은 이름이 이미 있으면 `vault.update_secret`):
+   ```sql
+   select vault.create_secret('https://<ref>.supabase.co/functions/v1/dispatch_notifications', 'moa_dispatch_url');
+   select vault.create_secret('<2의 DISPATCH_SECRET과 같은 값>', 'moa_dispatch_secret');
+   ```
+4. **Vercel** Preview(dev) 환경변수 `EXPO_PUBLIC_VAPID_PUBLIC_KEY` = 1의 공개키 → dev 재배포.
+5. 확인: SQL Editor `select status_code, content, created from net._http_response order by created desc limit 3;` → 1분마다 200과 `{"reminders":…}`. 401이면 2·3의 비밀값 불일치, 500 `SERVER_MISCONFIGURED`면 2의 시크릿 누락. 함수 로그 `{"fn":"dispatch_notifications",…}`(구독 주소는 남기지 않고 호스트만).
+6. 마이그레이션이 pg_cron·pg_net 확장을 켠다. 대시보드 Integrations → Cron에서 `moa-dispatch-notifications`(매분)가 보이면 정상.
 
 ## 7. GitHub 설정 (저장소 관리자)
 

@@ -414,6 +414,11 @@ deno_version = 2
 [functions.fetch_open_metadata]
 verify_jwt = true
 
+# REM-03·NOTE-10 알림 발송. pg_cron → pg_net이 부르는 서버 간 호출이라 사용자 JWT가 없다 —
+# 대신 함수 안에서 Vault 비밀값(x-dispatch-secret)을 확인한다 (DISPATCH_SECRET)
+[functions.dispatch_notifications]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

@@ -1,4 +1,4 @@
-import { profileStateFrom, resolveAuthRoute } from '../auth-route';
+import { authTransitionTarget, profileStateFrom, resolveAuthRoute, type AuthRoute, type SettledRoute } from '../auth-route';
 
 describe('AUTH-02 profileStateFrom — 프로필 조회 결과 해석', () => {
   it('조회 전·조회 중(data undefined, 오류 없음) → unknown', () => {
@@ -49,5 +49,49 @@ describe('AUTH-01/02 resolveAuthRoute', () => {
 
   it('로그인했고 프로필이 있음 → 앱', () => {
     expect(resolveAuthRoute({ sessionReady: true, signedIn: true, profile: 'exists' })).toBe('app');
+  });
+});
+
+/**
+ * AUTH-01·02 "로그인 → 프로필 입력 → 보관함" 이동. 기대값: PRD 6.3·AUTH-02(신규 가입은 프로필 입력, 기존 사용자는 보관함),
+ * 로그아웃하면 로그인 화면. 2026-12-01 발견: 라우터가 알아서 고르게 두면 신규 가입자가 /share로 갔다.
+ * 사이에 끼는 'loading'은 호출 쪽이 건너뛰므로, 아래 시나리오는 "확정 상태만 차례로 넣어" 최종 목적지를 단언한다.
+ */
+describe('AUTH-01·02 로그인 상태가 바뀐 순간의 목적지 (authTransitionTarget)', () => {
+  /** 실제 상태 흐름(로딩 포함)을 넣어 이동 목록을 얻는다 — _layout의 useAuthTransitionRedirect와 같은 규칙 */
+  function run(routes: AuthRoute[]) {
+    let settled: SettledRoute | null = null;
+    const moves: string[] = [];
+    for (const r of routes) {
+      if (r === 'loading') continue;
+      const t = authTransitionTarget(settled, r);
+      settled = r;
+      if (t) moves.push(t);
+    }
+    return moves;
+  }
+
+  it('신규 가입: 로그인 → (프로필 조회 중) → 프로필 입력 → 보관함', () => {
+    expect(run(['loading', 'login', 'loading', 'onboarding', 'app'])).toEqual(['/onboarding/profile', '/']);
+  });
+
+  it('기존 사용자: 로그인 화면에서 로그인 → (조회 중) → 보관함', () => {
+    expect(run(['loading', 'login', 'loading', 'app'])).toEqual(['/']);
+  });
+
+  it('OAuth로 돌아와 처음 열 때(로딩 → 앱)는 옮기지 않는다 — 주소 그대로(공유·초대 등 딥링크 유지)', () => {
+    expect(run(['loading', 'app'])).toEqual([]);
+    expect(run(['loading', 'login'])).toEqual([]);
+  });
+
+  it('로그아웃하면 로그인 화면, 프로필 입력 중 로그아웃도 로그인 화면', () => {
+    expect(run(['loading', 'app', 'login'])).toEqual(['/login']);
+    expect(run(['loading', 'onboarding', 'login'])).toEqual(['/login']);
+  });
+
+  it('같은 상태가 다시 오거나(재조회) 오류 화면이면 옮기지 않는다, 오류에서 다시 시도해 앱이 되면 그 자리 그대로', () => {
+    expect(run(['loading', 'app', 'loading', 'app'])).toEqual([]);
+    expect(run(['loading', 'app', 'error'])).toEqual([]);
+    expect(run(['loading', 'error', 'app'])).toEqual([]);
   });
 });

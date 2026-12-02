@@ -54,8 +54,6 @@ export type ShareStart = {
   stash: ShareParams | null;
   /** 비어 있는 보관본 지우기 */
   clearStash: boolean;
-  /** 앱 실행 게이트(ITEM-03)를 이번 세션에 띄우지 않기 — 실제로 공유를 저장할 때만 */
-  skipGate: boolean;
   next: 'none' | 'save' | 'check';
 };
 
@@ -64,11 +62,11 @@ export function shareStart(action: ShareAction): ShareStart | null {
     case 'wait':
       return null;
     case 'signin':
-      return { stash: action.stash, clearStash: false, skipGate: false, next: 'none' };
+      return { stash: action.stash, clearStash: false, next: 'none' };
     case 'empty':
-      return { stash: null, clearStash: action.clearStash, skipGate: false, next: 'none' };
+      return { stash: null, clearStash: action.clearStash, next: 'none' };
     case 'save':
-      return { stash: null, clearStash: false, skipGate: true, next: action.checkDuplicate ? 'check' : 'save' };
+      return { stash: null, clearStash: false, next: action.checkDuplicate ? 'check' : 'save' };
   }
 }
 
