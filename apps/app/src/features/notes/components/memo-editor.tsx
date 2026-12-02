@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.two, borderRadius: 10 },
   flex: { flex: 1 },
   link: { minHeight: 40, justifyContent: 'center', paddingHorizontal: Spacing.two },
-  save: { minHeight: 40, paddingHorizontal: Spacing.three, borderRadius: 10, backgroundColor: '#208AEF', justifyContent: 'center' },
+  save: { minHeight: 44, paddingHorizontal: Spacing.three, borderRadius: 10, backgroundColor: '#0B68CB', justifyContent: 'center' },
   saveText: { color: '#fff', fontWeight: 700 },
   disabled: { opacity: 0.4 },
   error: { color: '#E5484D' },

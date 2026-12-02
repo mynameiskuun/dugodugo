@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center' },
   inner: { padding: Spacing.four, gap: Spacing.three, alignItems: 'center', width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
   center: { textAlign: 'center' },
-  primary: { minHeight: 52, paddingHorizontal: Spacing.five, borderRadius: 12, backgroundColor: '#208AEF', alignItems: 'center', justifyContent: 'center' },
+  primary: { minHeight: 52, paddingHorizontal: Spacing.five, borderRadius: 12, backgroundColor: '#0B68CB', alignItems: 'center', justifyContent: 'center' },
   primaryText: { color: '#fff', fontWeight: 700 },
   disabled: { opacity: 0.4 },
   link: { minHeight: 44, justifyContent: 'center' },

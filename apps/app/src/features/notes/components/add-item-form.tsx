@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: Spacing.two },
   flex: { flex: 1 },
   input: { minHeight: 44, borderRadius: 10, paddingHorizontal: Spacing.three, fontSize: 15 },
-  primary: { minHeight: 44, paddingHorizontal: Spacing.three, borderRadius: 10, backgroundColor: '#208AEF', justifyContent: 'center' },
+  primary: { minHeight: 44, paddingHorizontal: Spacing.three, borderRadius: 10, backgroundColor: '#0B68CB', justifyContent: 'center' },
   primaryText: { color: '#fff', fontWeight: 700 },
   disabled: { opacity: 0.4 },
   error: { color: '#E5484D' },

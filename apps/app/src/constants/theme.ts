@@ -12,6 +12,8 @@ export const Colors = {
     backgroundElement: '#F0F0F3',
     backgroundSelected: '#E0E1E6',
     textSecondary: '#60646C',
+    /** 링크 글자 — 흰 배경 대비 5.4 (WCAG AA) */
+    link: '#0B68CB',
   },
   dark: {
     text: '#ffffff',
@@ -19,6 +21,7 @@ export const Colors = {
     backgroundElement: '#212225',
     backgroundSelected: '#2E3135',
     textSecondary: '#B0B4BA',
+    link: '#3C87F7',
   },
 } as const;
 

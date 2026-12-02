@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   wrap: { flex: 1 },
   createRow: { flexDirection: 'row', gap: Spacing.two, paddingHorizontal: Spacing.four, flexShrink: 0 },
   input: { flex: 1, minHeight: 48, borderRadius: 12, paddingHorizontal: Spacing.three, fontSize: 16 },
-  primary: { minHeight: 48, paddingHorizontal: Spacing.four, borderRadius: 12, backgroundColor: '#208AEF', alignItems: 'center', justifyContent: 'center' },
+  primary: { minHeight: 48, paddingHorizontal: Spacing.four, borderRadius: 12, backgroundColor: '#0B68CB', alignItems: 'center', justifyContent: 'center' },
   primaryText: { color: '#fff', fontWeight: 700 },
   disabled: { opacity: 0.4 },
   error: { color: '#E5484D', paddingHorizontal: Spacing.four, marginTop: Spacing.two },

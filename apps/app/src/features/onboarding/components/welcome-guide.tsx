@@ -85,6 +85,6 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.two },
   button: { minHeight: 44, minWidth: 44, paddingHorizontal: Spacing.three, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  primary: { backgroundColor: '#208AEF' },
+  primary: { backgroundColor: '#0B68CB' },
   primaryText: { color: '#fff', fontWeight: 700 },
 });

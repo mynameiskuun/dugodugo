@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   comment: { flexDirection: 'row', gap: Spacing.two, padding: Spacing.three, borderRadius: 12, alignItems: 'flex-start' },
   flex: { flex: 1 },
   input: { flex: 1, minHeight: 44, borderRadius: 10, padding: Spacing.three, fontSize: 15 },
-  send: { minHeight: 44, paddingHorizontal: Spacing.three, borderRadius: 10, backgroundColor: '#208AEF', justifyContent: 'center' },
+  send: { minHeight: 44, paddingHorizontal: Spacing.three, borderRadius: 10, backgroundColor: '#0B68CB', justifyContent: 'center' },
   sendText: { color: '#fff', fontWeight: 700 },
   disabled: { opacity: 0.4 },
   error: { color: '#E5484D' },
