@@ -1,7 +1,7 @@
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { BottomTabInset, Spacing, WebFont } from '@/constants/theme';
 import { Chip } from '@/features/items/components/chip';
 import type { Category } from '@/features/items/types';
 import { useTheme } from '@/hooks/use-theme';
@@ -42,7 +42,7 @@ export function SearchView(p: SearchViewProps) {
         accessibilityLabel="검색어"
         returnKeyType="search"
         autoCorrect={false}
-        style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+        style={[styles.input, WebFont, { color: theme.text, backgroundColor: theme.backgroundElement }]}
       />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips}>
         <Chip label="알림 있음" selected={filters.hasReminder} onPress={() => set({ hasReminder: !filters.hasReminder })} />

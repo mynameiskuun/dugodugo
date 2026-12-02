@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Spacing, WebFont } from '@/constants/theme';
 import type { Category } from '@/features/items/types';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -31,7 +31,7 @@ export function CategoryManager({ categories, itemCounts, busy, error, onAdd, on
   const [localError, setLocalError] = useState<CategoryError | null>(null);
   const shown = localError ?? error;
   const full = categories.length >= CATEGORY_MAX;
-  const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }];
+  const inputStyle = [styles.input, WebFont, { color: theme.text, backgroundColor: theme.backgroundElement }];
 
   async function add() {
     const r = checkCategoryName(draft, categories);

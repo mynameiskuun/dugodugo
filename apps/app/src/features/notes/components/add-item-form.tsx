@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Spacing, WebFont } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { analyzeUrl } from '@/lib/normalize';
 
@@ -14,7 +14,7 @@ export function AddItemForm({ busy, onAdd }: { busy: boolean; onAdd: (item: { ti
   const [title, setTitle] = useState('');
   const [link, setLink] = useState('');
   const [error, setError] = useState<NoteError | 'bad_link' | null>(null);
-  const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }];
+  const inputStyle = [styles.input, WebFont, { color: theme.text, backgroundColor: theme.backgroundElement }];
 
   async function add() {
     const t = checkNoteItemTitle(title);

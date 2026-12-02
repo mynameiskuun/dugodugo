@@ -4,7 +4,7 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInpu
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, WebFont } from '@/constants/theme';
 import { useMyProfile } from '@/features/auth/profile-api';
 import { useSession } from '@/features/auth/session';
 import { formatDate } from '@/features/items/format-date';
@@ -107,7 +107,7 @@ export default function NoteItemScreen() {
             placeholderTextColor={theme.textSecondary}
             accessibilityLabel="댓글"
             multiline
-            style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+            style={[styles.input, WebFont, { color: theme.text, backgroundColor: theme.backgroundElement }]}
           />
           <Pressable accessibilityRole="button" accessibilityLabel="댓글 남기기" disabled={action.busy} onPress={send} style={[styles.send, action.busy && styles.disabled]}>
             <ThemedText style={styles.sendText}>남기기</ThemedText>

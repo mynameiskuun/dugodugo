@@ -22,6 +22,9 @@ export default function Root({ children }: PropsWithChildren) {
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
+        {/* 서비스 글꼴 Pretendard(OFL): 화면에 쓰인 글자 범위의 조각 파일만 받는다(unicode-range) */}
+        <link rel="stylesheet" href="/fonts/pretendard-1.3.9/pretendardvariable-dynamic-subset.css" />
+        <style dangerouslySetInnerHTML={{ __html: `body { font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif; }` }} />
         <ScrollViewStyleReset />
         <script dangerouslySetInnerHTML={{ __html: registerServiceWorker }} />
         {headNodes}

@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, TextInput
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, WebFont } from '@/constants/theme';
 import { useMyProfile } from '@/features/auth/profile-api';
 import { useSession } from '@/features/auth/session';
 import { formatDate } from '@/features/items/format-date';
@@ -172,7 +172,7 @@ export default function NoteMembersScreen() {
                 value={title ?? n.title}
                 onChangeText={setTitle}
                 accessibilityLabel="노트 이름"
-                style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+                style={[styles.input, WebFont, { color: theme.text, backgroundColor: theme.backgroundElement }]}
               />
               {title !== null ? (
                 <Pressable accessibilityRole="button" accessibilityLabel="노트 이름 저장" disabled={action.busy} onPress={rename} style={styles.primary}>

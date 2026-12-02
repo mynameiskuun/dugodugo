@@ -2,7 +2,7 @@ import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { TABS } from '@/components/tabs';
-import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
+import { Colors, MaxContentWidth, Spacing, WebFont } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { badgeCount } from '@/features/reminders/reminder-rules';
 import { useReminders } from '@/features/reminders/reminders-api';
@@ -55,10 +55,10 @@ function TabButton({ label, badge, color, activeColor, isFocused, ...props }: Ta
   return (
     <Pressable {...props} accessibilityRole="tab" accessibilityLabel={badge > 0 ? `${label}, 예정 ${badge}개` : label} style={styles.button}>
       <View style={styles.labelRow}>
-        <Text style={[styles.label, { color: isFocused ? activeColor : color }, isFocused && styles.active]}>{label}</Text>
+        <Text style={[WebFont, styles.label, { color: isFocused ? activeColor : color }, isFocused && styles.active]}>{label}</Text>
         {badge > 0 ? (
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>{shown}</Text>
+            <Text style={[WebFont, styles.badgeText]}>{shown}</Text>
           </View>
         ) : null}
       </View>

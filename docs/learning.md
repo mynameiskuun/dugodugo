@@ -104,6 +104,7 @@
 | Badging API | 앱 아이콘 숫자 배지 | `src/lib/app-badge.web.ts` (설치된 PWA·지원 브라우저만) |
 | Clipboard API | `navigator.clipboard.readText()` — 사용자 동작 안에서만, 브라우저가 확인을 띄울 수 있음 | `src/lib/clipboard.web.ts` |
 | CORS | 브라우저는 다른 출처 응답을 JS가 못 읽게 막는다 | 그래서 웹에선 단축 링크 해제·기기 미리보기가 안 된다(web-mvp 1장) |
+| 웹 글꼴(`@font-face` + `unicode-range`) | CSS가 "이 글꼴 파일은 이 글자 범위용"이라고 선언하면 브라우저는 화면에 실제로 나온 글자의 조각 파일만 받는다. 한글 글꼴 전체(수 MB)를 한 번에 받지 않는 방법 | `public/fonts/pretendard-1.3.9/`(Pretendard 92조각), `src/app/+html.tsx`에서 CSS 연결. RN-web은 `Text`마다 글꼴을 직접 박아서 body를 물려받지 않음 → `WebFont`(`constants/theme.ts`)를 글자 컴포넌트에 넣는다 |
 
 ## 6-1. 네이티브 앱(Android·iOS) 빌드 — 웹과 무엇이 다른가
 
@@ -410,7 +411,7 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - [ ] 메시지 전달 보장(at-most-once·at-least-once·멱등 키)과 아웃박스 패턴 — 알림 재시도를 설계할 때
 - [ ] Vercel Preview/Production 환경변수·도메인·Deployment Protection
 - [ ] Supabase 마이그레이션 운영(`db push`, 롤백 전략, 스테이징→운영), 백업
-- [ ] Sentry·PostHog 연동과 개인정보(RULE 준수 범위) — M9
+- [ ] Sentry·PostHog 연동과 개인정보(RULE 준수 범위) — 2026-12-02 웹 MVP에서는 넣지 않기로 결정. 지표는 DB 쿼리로, 필요해지면 다시
 - [ ] Playwright E2E(오프라인·서비스 워커 포함) — M2·M3 테스트 공백
 
 **네이티브 출시 (② Android → ③ iOS)**
