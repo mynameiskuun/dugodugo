@@ -368,3 +368,86 @@ describe('NOTE-10 노트 활동 푸시', () => {
     expect(decrypt(jiGot[0].body, jb)).toMatchObject({ body: '민호님이 2개 활동', url: `/notes/${note.data.id}` });
   });
 });
+
+describe('SET-02 알림 종류별 끄기 (M9-1)', () => {
+  it('SET-02 개별: 게시물 알림만 끈 사람도 노트 활동은 받고, 노트 활동만 끈 사람도 게시물 알림은 받는다', async () => {
+    const remOff = await makeUser('게시물끔');
+    const noteOff = await makeUser('노트만끔');
+    const actor = await makeUser('활동멤버');
+    const remOffPath = `/push/${randomUUID()}`;
+    const noteOffPath = `/push/${randomUUID()}`;
+    const rb = await subscribe(remOff, remOffPath);
+    const nb = await subscribe(noteOff, noteOffPath);
+    await remOff.client.from('profiles').update({ notify_reminders: false }).eq('id', remOff.id).throwOnError();
+    await noteOff.client.from('profiles').update({ notify_note_activity: false }).eq('id', noteOff.id).throwOnError();
+
+    // 게시물 알림을 끈 사람의 노트에 다른 멤버가 항목 추가 → 노트 푸시는 받는다
+    const note = await remOff.client.from('notes').insert({ owner_id: remOff.id, title: '독립 노트' }).select('id').single();
+    if (note.error) throw note.error;
+    await admin.from('note_members').insert({ note_id: note.data.id, user_id: actor.id, role: 'member', push_enabled: true }).throwOnError();
+    await sleep(50);
+    await admin.from('note_items').insert({ note_id: note.data.id, title: '독립 항목', added_by: actor.id }).throwOnError();
+    // 노트 활동을 끈 사람의 게시물 알림 → 받는다
+    const item = await noteOff.client.from('items').insert({ user_id: noteOff.id, title: '독립 알림' }).select('id').single();
+    if (item.error) throw item.error;
+    await admin
+      .from('reminders')
+      .insert({ item_id: item.data.id, user_id: noteOff.id, type: 'repeat', every_days: 7, next_fire_at: new Date(Date.now() - 60_000).toISOString() })
+      .throwOnError();
+
+    const gotNote = await dispatchAndWait(remOffPath, 1);
+    expect(decrypt(gotNote[0].body, rb)).toMatchObject({ title: '독립 노트' });
+    const gotRem = await dispatchAndWait(noteOffPath, 1);
+    expect(decrypt(gotRem[0].body, nb)).toMatchObject({ title: '독립 알림' });
+  });
+
+  it('게시물 알림을 끄면 푸시는 안 가지만 발송 기록은 남는다 (알림 탭에는 보임)', async () => {
+    const a = await makeUser('끔A');
+    const path = `/push/${randomUUID()}`;
+    await subscribe(a, path);
+    await a.client.from('profiles').update({ notify_reminders: false }).eq('id', a.id).throwOnError();
+    const item = await a.client.from('items').insert({ user_id: a.id, title: '끈 알림' }).select('id').single();
+    if (item.error) throw item.error;
+    const rem = await admin
+      .from('reminders')
+      .insert({ item_id: item.data.id, user_id: a.id, type: 'repeat', every_days: 7, next_fire_at: new Date(Date.now() - 60_000).toISOString() })
+      .select('id')
+      .single();
+    if (rem.error) throw rem.error;
+
+    expect(await dispatchThenCount(path)).toBe(0);
+    const until = Date.now() + 5000;
+    let rows: { sent_at: string | null }[] = [];
+    while (Date.now() < until) {
+      rows = (await admin.from('reminder_deliveries').select('sent_at').eq('reminder_id', rem.data.id)).data ?? [];
+      if (rows.length) break;
+      await sleep(200);
+    }
+    expect(rows).toEqual([{ sent_at: null }]);
+    expect(receivedAt(path)).toHaveLength(0);
+  });
+
+  it('노트 활동을 끄면 푸시가 안 가고, 다시 켜면 그 뒤 활동만 받는다 (밀린 활동을 몰아 보내지 않음)', async () => {
+    const owner = await makeUser('노트끔');
+    const other = await makeUser('다른멤버');
+    const path = `/push/${randomUUID()}`;
+    const ob = await subscribe(owner, path);
+    await owner.client.from('profiles').update({ notify_note_activity: false }).eq('id', owner.id).throwOnError();
+    const note = await owner.client.from('notes').insert({ owner_id: owner.id, title: '끈 노트' }).select('id').single();
+    if (note.error) throw note.error;
+    await admin.from('note_members').insert({ note_id: note.data.id, user_id: other.id, role: 'member', push_enabled: true }).throwOnError();
+    await sleep(50);
+    await admin.from('note_items').insert({ note_id: note.data.id, title: '꺼져 있을 때', added_by: other.id }).throwOnError();
+
+    expect(await dispatchThenCount(path)).toBe(0);
+    // 꺼져 있는 동안의 활동은 소비됐다 → 10분 묶음 창을 지난 것으로 만들고 다시 켠 뒤 새 활동 1개만
+    await sleep(1500);
+    await admin.from('note_push_state').update({ last_sent_at: new Date(Date.now() - 11 * 60_000).toISOString() }).eq('user_id', owner.id).throwOnError();
+    await owner.client.from('profiles').update({ notify_note_activity: true }).eq('id', owner.id).throwOnError();
+    await admin.from('note_items').insert({ note_id: note.data.id, title: '켠 뒤', added_by: other.id }).throwOnError();
+
+    const got = await dispatchAndWait(path, 1);
+    expect(got).toHaveLength(1);
+    expect(decrypt(got[0].body, ob)).toMatchObject({ body: '다른멤버님이 항목을 추가했어요: 켠 뒤' });
+  });
+});
