@@ -337,14 +337,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_color": string,"created_at": string,"display_name": string,"id": string,"timezone": string,"updated_at": string
+                    "avatar_color": string,"created_at": string,"display_name": string,"id": string,"notify_input_guide": boolean,"notify_note_activity": boolean,"notify_reminders": boolean,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_color": string,"created_at"?: string,"display_name": string,"id": string,"timezone"?: string,"updated_at"?: string
+                    "avatar_color": string,"created_at"?: string,"display_name": string,"id": string,"notify_input_guide"?: boolean,"notify_note_activity"?: boolean,"notify_reminders"?: boolean,"timezone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "avatar_color"?: string,"created_at"?: string,"display_name"?: string,"id"?: string,"timezone"?: string,"updated_at"?: string
+                    "avatar_color"?: string,"created_at"?: string,"display_name"?: string,"id"?: string,"notify_input_guide"?: boolean,"notify_note_activity"?: boolean,"notify_reminders"?: boolean,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -494,6 +494,12 @@ isOneToOne: false
                            },
 "note_id_of_item":
 { Args: { "p_note_item_id": string }; Returns: string
+                           },
+"prepare_account_deletion":
+{ Args: { "p_user": string }; Returns: Json
+                           },
+"recalc_reminders":
+{ Args: { "p_at": string,"p_new_tz": string,"p_old_tz": string,"p_user": string }; Returns: number
                            },
 "reminder_local_9am":
 { Args: { "d": string,"tz": string }; Returns: string
