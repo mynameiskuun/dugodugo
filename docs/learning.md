@@ -377,6 +377,14 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - **누르는 영역 ≠ 보이는 모양**: 바깥 `Pressable`을 44px로, 안쪽 `View`에 배경을 줘서 모양은 유지하고 누르기 쉽게(`features/items/components/chip.tsx`).
 - 화면 낭독기 이름은 RN의 `accessibilityLabel`이 웹에서 `aria-label`로 바뀐다 — Spring 화면(Thymeleaf)에서 `aria-label`을 직접 쓰는 것과 같다.
 
+### 출시 전 UI 개편 (상단 바·＋ 선택 창·다크 모드)
+
+- **탭 공통 상단 바**: 웹 탭 레이아웃(`components/app-tabs.web.tsx`)에서 `<TopBar />`를 `<TabSlot />`(탭 화면 자리) 위에 둔다 — 어느 탭이든 같은 자리에 고정. Spring MVC의 공통 레이아웃(Thymeleaf layout의 header fragment)과 같다.
+- **화면 어디서나 여는 창 = 작은 전역 상태**: ＋ 선택 창의 열림·단계는 zustand 스토어(`features/add/add-sheet-store.ts`) — 상단 바 버튼과 빈 보관함 버튼이 같은 `open('mine')`을 부른다. 서버 데이터가 아니라 화면 상태라 React Query가 아닌 zustand.
+- **다크 모드 우선순위**: 사용자가 고른 값(`lib/theme-pref.ts`, localStorage) → 없으면 기기 설정(`useColorScheme`). 모든 색은 `useTheme()`이 이 결과로 `Colors.light/dark`를 고르므로 한 곳만 바꾸면 된다.
+- **안쪽 스크롤 상자**: 바깥 `ScrollView` 안에 `maxHeight`를 준 `ScrollView`(`nestedScrollEnabled`) — 높이는 첫 카드의 `onLayout`으로 잰 값 × 5. 고정 px로 두면 글자 크기·기기에 따라 4.5개처럼 어긋난다.
+- **SVG 아이콘**: `react-native-svg`가 웹에서는 `<svg>`로 그려진다. 아이콘 폰트 전체를 받지 않고 쓰는 것만 경로로 넣는다(`components/icon.tsx`).
+
 ---
 
 ## 10. 추후 학습 필요
