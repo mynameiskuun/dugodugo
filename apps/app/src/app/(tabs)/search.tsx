@@ -1,11 +1,9 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { pendingCount } from '@/features/items/item-filters';
 import { useCategories, useItems } from '@/features/items/items-api';
@@ -35,10 +33,7 @@ export default function SearchScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView edges={['top']} style={styles.inner}>
-        <ThemedText type="subtitle" style={styles.title}>
-          검색
-        </ThemedText>
+      <View style={styles.inner}>
         <SearchView
           query={input}
           onQuery={setInput}
@@ -53,7 +48,7 @@ export default function SearchScreen() {
           loadingMore={search.isFetchingNextPage}
           onRetry={() => void search.refetch()}
         />
-      </SafeAreaView>
+      </View>
     </ThemedView>
   );
 }
@@ -61,5 +56,4 @@ export default function SearchScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   inner: { flex: 1, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
-  title: { paddingHorizontal: Spacing.four, paddingTop: Spacing.three, paddingBottom: Spacing.two },
 });

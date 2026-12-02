@@ -3,6 +3,7 @@ import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, useRootNavigatio
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
+import { HeaderBack } from '@/components/header-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -70,10 +71,12 @@ function AuthGatedStack() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    // 하위 화면은 주소로 바로 들어와도(뒤로 갈 기록 없음) 뒤로 가기 화살표가 보이게 — 기록이 없으면 보관함으로
+    <Stack screenOptions={{ headerShown: false, headerLeft: () => <HeaderBack /> }}>
       <Stack.Protected guard={route === 'app'}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="settings" options={{ headerShown: true, title: '마이페이지' }} />
+        <Stack.Screen name="alerts" options={{ headerShown: true, title: '알림' }} />
         <Stack.Screen name="categories" options={{ headerShown: true, title: '카테고리 관리' }} />
         <Stack.Screen name="items/new" options={{ headerShown: true, title: '링크 추가' }} />
         <Stack.Screen name="items/[id]/index" options={{ headerShown: true, title: '상세' }} />
