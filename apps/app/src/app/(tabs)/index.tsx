@@ -21,6 +21,7 @@ import { ClipBanner } from '@/features/clipboard/components/clip-banner';
 import { MergeBanner } from '@/features/merge/components/merge-banner';
 import { useMergeSuggestion } from '@/features/merge/use-merge-suggestion';
 import { UpcomingStrip } from '@/features/reminders/components/upcoming-strip';
+import { TimezoneBanner } from '@/features/settings/components/timezone-banner';
 import { homeUpcoming } from '@/features/reminders/reminder-rules';
 import { useReminders } from '@/features/reminders/reminders-api';
 import { clearStashedInvite, readStashedInvite } from '@/features/notes/pending-invite';
@@ -143,6 +144,8 @@ export default function HomeScreen() {
           ) : null}
           {/* 클립보드·병합 배너는 자체 여백이 없다 → 화면 좌우 여백 안에 둔다 */}
           <View style={styles.section}>
+            {/* PRD 12장: 기기 시간대가 설정과 다르면 알림 시각 기준을 바꿀지 묻는다 */}
+            <TimezoneBanner userId={userId} profileTz={timeZone} />
             {/* CLIP-01·02 웹: 버튼을 눌러야 클립보드를 읽는다 → 저장은 공유와 같은 흐름(중복 확인 → S-INPUT) */}
             <ClipBanner onSave={(offer) => router.push({ pathname: '/share', params: { url: offer.link.url } })} />
             {merge.pair ? (
