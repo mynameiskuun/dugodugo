@@ -50,7 +50,7 @@ SNS 저장 게시물 통합 보관·공유 앱. **요구사항의 원본은 `doc
 | 상태 | Zustand + React Query. 오프라인 대기열(`lib/offline-queue`): 네이티브 expo-sqlite kv-store / 웹 IndexedDB + 서비스 워커 앱 셸 캐시 (M2 구현, `docs/web-mvp.md` 2-1) |
 | 테스트 | Jest(jest-expo), pgTAP(`supabase/tests`), E2E는 웹 기준 Playwright 검토(M2) — 네이티브는 Maestro |
 | 패키지 | pnpm workspace (`node-linker=hoisted`), 의존성 빌드 스크립트는 `pnpm-workspace.yaml`의 `allowBuilds`로만 허용 |
-| 분석·관측 | PostHog, Sentry |
+| 분석·관측 | **웹 MVP에서는 넣지 않음**(2026-12-02 결정: PostHog·Sentry·발송 실패율 대시보드 제외, 지표는 DB 쿼리). 필요해지면 PostHog, Sentry |
 | 검색 | `pg_trgm`으로 시작, `pg_bigm` 전환은 M6에서 결정 |
 
 ## 명령어
