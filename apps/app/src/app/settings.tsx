@@ -14,6 +14,7 @@ import { useCategories } from '@/features/items/items-api';
 import { PushNotice } from '@/features/reminders/components/push-notice';
 import { usePushState } from '@/features/reminders/reminders-api';
 import { useNotifySettings, useTimezonePrompt } from '@/features/settings/settings-api';
+import { WelcomeGuide } from '@/features/onboarding/components/welcome-guide';
 import { DELETE_ACCOUNT_TEXT, notifyToggles, SETTINGS_ERROR, timezoneLabel, type SettingsError } from '@/features/settings/settings-rules';
 import { deleteAccount, SettingsActionError } from '@/features/settings/settings-request';
 import { useTheme } from '@/hooks/use-theme';
@@ -36,6 +37,7 @@ export default function MyPageScreen() {
   const [pushState, setPushState] = usePushState();
   const [enabling, setEnabling] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<SettingsError | null>(null);
   // Link asChild의 자식에는 스타일 배열을 줄 수 없다(expo-router 오류) → 하나로 편다
@@ -102,6 +104,13 @@ export default function MyPageScreen() {
               </ThemedText>
             </Pressable>
           </Link>
+          {/* SET-03 사용 안내 다시 보기 */}
+          <Pressable accessibilityRole="button" onPress={() => setGuideOpen(true)} style={rowStyle}>
+            <ThemedText style={styles.flex}>사용 안내</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              ›
+            </ThemedText>
+          </Pressable>
         </View>
 
         {/* SET-02 알림 종류별 켜기·끄기 + 이 기기 푸시 권한(REM-09) */}
@@ -188,6 +197,7 @@ export default function MyPageScreen() {
         </View>
       </ScrollView>
 
+      <WelcomeGuide visible={guideOpen} onClose={() => setGuideOpen(false)} />
       <ConfirmDialog
         visible={confirmDelete}
         title={DELETE_ACCOUNT_TEXT.title}

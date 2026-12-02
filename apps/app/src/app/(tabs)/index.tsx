@@ -22,6 +22,8 @@ import { MergeBanner } from '@/features/merge/components/merge-banner';
 import { useMergeSuggestion } from '@/features/merge/use-merge-suggestion';
 import { UpcomingStrip } from '@/features/reminders/components/upcoming-strip';
 import { TimezoneBanner } from '@/features/settings/components/timezone-banner';
+import { PushPrimer } from '@/features/onboarding/components/push-primer';
+import { useWelcomeGuide, WelcomeGuide } from '@/features/onboarding/components/welcome-guide';
 import { homeUpcoming } from '@/features/reminders/reminder-rules';
 import { useReminders } from '@/features/reminders/reminders-api';
 import { clearStashedInvite, readStashedInvite } from '@/features/notes/pending-invite';
@@ -39,6 +41,7 @@ export default function HomeScreen() {
   const { items, isLoading, fetched, error, refetch } = useItems(userId);
   const { data: categories = [] } = useCategories(userId);
   const timeZone = useMyProfile(userId).data?.timezone;
+  const guide = useWelcomeGuide(userId); // SET-03 첫 실행 사용 안내
   const { category: savedCategory, status, setCategory, setStatus } = useHomeFilter();
   const category = resolveCategoryFilter(savedCategory, categories);
 
@@ -224,6 +227,9 @@ export default function HomeScreen() {
           />
         )}
       </SafeAreaView>
+      <WelcomeGuide visible={guide.open} onClose={guide.close} />
+      {/* SET-04 첫 저장 뒤 알림 설명 (사용 안내와 겹치지 않게) */}
+      <PushPrimer userId={userId} ready={items.length > 0 && !guide.open} />
     </ThemedView>
   );
 }

@@ -17,6 +17,7 @@ import { Thumbnail } from '@/features/preview/components/thumbnail';
 import { LinkConnect } from '@/features/clipboard/components/link-connect';
 import { parseShareNote, SHARE_NOTE_TEXT } from '@/features/share/share-images';
 import { AddToNote } from '@/features/notes/components/add-to-note';
+import { PushPrimer } from '@/features/onboarding/components/push-primer';
 import { refreshNote, useMyNotes } from '@/features/notes/notes-api';
 import { ReminderSection } from '@/features/reminders/components/reminder-section';
 import { addFromItem, NoteActionError } from '@/features/notes/notes-request';
@@ -162,7 +163,8 @@ export default function ItemDetailScreen() {
           <DeleteItemButton onDelete={remove} style={[styles.action, { backgroundColor: theme.backgroundElement }]} />
         </View>
       </ScrollView>
-
+      {/* SET-04 첫 저장 직후 알림 설명 (한 번만) */}
+      <PushPrimer userId={userId} />
     </ThemedView>
   );
 }
