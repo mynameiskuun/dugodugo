@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
   box: { padding: Spacing.three, borderRadius: 12, gap: Spacing.one },
   actions: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.one },
   button: { minHeight: 44, paddingHorizontal: Spacing.three, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  primary: { backgroundColor: '#208AEF' },
+  primary: { backgroundColor: '#0B68CB' },
   primaryText: { color: '#fff', fontWeight: 700 },
   error: { color: '#E5484D' },
 });

@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
   editing: { borderWidth: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   row: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
-  primary: { minHeight: 44, paddingHorizontal: Spacing.four, borderRadius: 12, backgroundColor: '#208AEF', justifyContent: 'center' },
+  primary: { minHeight: 44, paddingHorizontal: Spacing.four, borderRadius: 12, backgroundColor: '#0B68CB', justifyContent: 'center' },
   primaryText: { color: '#fff', fontWeight: 600 },
   secondary: { minHeight: 44, paddingHorizontal: Spacing.two, justifyContent: 'center' },
   error: { color: '#E5484D' },

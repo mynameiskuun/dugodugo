@@ -190,6 +190,6 @@ const styles = StyleSheet.create({
   memo: { minHeight: 120, paddingTop: Spacing.three, textAlignVertical: 'top' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   error: { color: '#E5484D' },
-  submit: { minHeight: 52, borderRadius: 12, backgroundColor: '#208AEF', alignItems: 'center', justifyContent: 'center' },
+  submit: { minHeight: 52, borderRadius: 12, backgroundColor: '#0B68CB', alignItems: 'center', justifyContent: 'center' },
   submitText: { color: '#fff', fontWeight: 700 },
 });

@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   small: { minHeight: 40, justifyContent: 'center', paddingHorizontal: Spacing.two },
   input: { flex: 1, minHeight: 44, borderRadius: 10, paddingHorizontal: Spacing.three, fontSize: 15 },
-  primary: { minHeight: 44, paddingHorizontal: Spacing.three, borderRadius: 10, backgroundColor: '#208AEF', justifyContent: 'center' },
+  primary: { minHeight: 44, paddingHorizontal: Spacing.three, borderRadius: 10, backgroundColor: '#0B68CB', justifyContent: 'center' },
   primaryText: { color: '#fff', fontWeight: 700 },
   secondary: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.two },
   rowButton: { minHeight: 48, borderRadius: 12, justifyContent: 'center', paddingHorizontal: Spacing.three },

@@ -58,7 +58,7 @@ export function ConfirmDialog({
               accessibilityRole="button"
               accessibilityLabel={confirmLabel}
               onPress={onConfirm}
-              style={[styles.button, { backgroundColor: destructive ? '#E5484D' : '#208AEF' }]}>
+              style={[styles.button, { backgroundColor: destructive ? '#E5484D' : '#0B68CB' }]}>
               <ThemedText style={styles.confirmText}>{confirmLabel}</ThemedText>
             </Pressable>
           </View>

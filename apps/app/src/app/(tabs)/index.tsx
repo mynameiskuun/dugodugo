@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
   chipsScroll: { flexGrow: 0, marginTop: Spacing.three },
   chips: { paddingHorizontal: Spacing.four, gap: Spacing.two },
   statusRow: { flexDirection: 'row', paddingHorizontal: Spacing.four, marginTop: Spacing.two, gap: Spacing.three },
-  statusTab: { minHeight: 44, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  statusTab: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
   // 목록만 남은 높이 안에서 스크롤한다 (없으면 내용 높이만큼 커져 위의 칩·상태 줄을 눌러 버린다)
   listScroll: { flex: 1 },
   list: { padding: Spacing.four, gap: Spacing.two, paddingBottom: BottomTabInset + Spacing.four },
