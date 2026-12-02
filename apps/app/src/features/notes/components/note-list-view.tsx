@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { BottomTabInset, Spacing, WebFont } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { activityText, checkNoteTitle, NOTE_ERROR, NOTE_TITLE_MAX, type NoteError } from '../note-rules';
@@ -44,7 +44,7 @@ export function NoteListView(p: NoteListViewProps) {
           placeholder={`새 노트 이름 (${NOTE_TITLE_MAX}자까지)`}
           placeholderTextColor={theme.textSecondary}
           accessibilityLabel="새 노트 이름"
-          style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+          style={[styles.input, WebFont, { color: theme.text, backgroundColor: theme.backgroundElement }]}
         />
         <Pressable
           accessibilityRole="button"

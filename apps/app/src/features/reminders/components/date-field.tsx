@@ -1,6 +1,6 @@
 import { StyleSheet, TextInput } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { Spacing, WebFont } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type DateFieldProps = {
@@ -24,7 +24,7 @@ export function DateField({ value, onChange, accessibilityLabel }: DateFieldProp
       accessibilityLabel={accessibilityLabel}
       inputMode="numeric"
       maxLength={10}
-      style={[styles.input, { backgroundColor: theme.backgroundElement, color: theme.text }]}
+      style={[styles.input, WebFont, { backgroundColor: theme.backgroundElement, color: theme.text }]}
     />
   );
 }

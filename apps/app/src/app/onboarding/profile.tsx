@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, WebFont } from '@/constants/theme';
 import { useCreateProfile } from '@/features/auth/profile-api';
 import {
   AVATAR_COLORS,
@@ -58,7 +58,7 @@ export default function ProfileOnboardingScreen() {
             autoFocus
             returnKeyType="done"
             onSubmitEditing={onSubmit}
-            style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+            style={[styles.input, WebFont, { color: theme.text, backgroundColor: theme.backgroundElement }]}
           />
           {showError && (
             <ThemedText type="small" style={styles.error} accessibilityRole="alert">

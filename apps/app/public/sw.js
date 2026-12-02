@@ -152,8 +152,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 빌드 산출물(해시 파일명): 캐시 우선, 없으면 받아서 캐시
-  if (url.pathname.startsWith('/_expo/static/') || url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
+  // 빌드 산출물(해시 파일명)·글꼴(버전 폴더): 캐시 우선, 없으면 받아서 캐시
+  if (
+    url.pathname.startsWith('/_expo/static/') ||
+    url.pathname.startsWith('/assets/') ||
+    url.pathname.startsWith('/icons/') ||
+    url.pathname.startsWith('/fonts/')
+  ) {
     event.respondWith(
       (async () => {
         const hit = await caches.match(request);

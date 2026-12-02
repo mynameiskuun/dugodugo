@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Spacing, WebFont } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { changedByOther, conflictText, savedByText, type MemoSnapshot } from '../memo-state';
@@ -69,7 +69,7 @@ export function MemoEditor({ memo, latest, myId, busy, timeZone, onSave }: Props
         placeholder="일정·예약·준비물 등 함께 적어요"
         placeholderTextColor={theme.textSecondary}
         accessibilityLabel="노트 메모"
-        style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+        style={[styles.input, WebFont, { color: theme.text, backgroundColor: theme.backgroundElement }]}
       />
       {remoteChanged ? (
         <View accessibilityRole="alert" style={[styles.banner, { backgroundColor: theme.backgroundElement }]}>

@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Spacing, WebFont } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { canReadClipboard, readClipboardText } from '@/lib/clipboard';
 import { analyzeUrl, type AnalyzedShare } from '@/lib/normalize';
@@ -49,7 +49,7 @@ export function ItemForm({ withLink, initial, titleSuggestion, categories, submi
   const [error, setError] = useState<string | null>(null);
 
   const link = withLink && linkText.trim() ? analyzeUrl(linkText) : null;
-  const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }];
+  const inputStyle = [styles.input, WebFont, { color: theme.text, backgroundColor: theme.backgroundElement }];
 
   // iPhone 웹: 링크 복사 → 앱에서 붙여넣기 (web-mvp 1장 SHARE-01 대체). 버튼을 누를 때만 읽는다
   // 정적 렌더링(SSG)에는 클립보드가 없다 → 서버 스냅샷 false로 하이드레이션 불일치를 막는다
