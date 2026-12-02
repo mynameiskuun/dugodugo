@@ -6,6 +6,7 @@
 //       → 받는 사람의 웹 푸시 구독(push_tokens) → 암호화·VAPID 서명해 푸시 서비스로 POST
 //       → 404·410이면 구독 삭제, 한 곳이라도 받았으면 reminder_deliveries.sent_at 기록.
 // 구독이 없거나 모두 실패해도 발송 기록은 남는다 → 알림 탭 "받은 알림"에는 보인다 (REM-09).
+// SET-02로 그 종류를 끈 사용자에게는 푸시만 보내지 않는다.
 // RULE-01: 푸시 서비스(FCM·Mozilla·Apple) 주소로만 보낸다 — SNS에는 요청하지 않는다.
 import { noteActivityMessage, reminderMessage, type DueReminder, type NoteBundle, type PushMessage } from '../_shared/notification-text.ts';
 import { isPushServiceEndpoint, sendWebPush, type SendResult, type VapidKeys, type WebCryptoLike } from '../_shared/web-push.ts';
@@ -76,6 +77,17 @@ Deno.serve(async (req) => {
           `push_tokens?select=user_id,token,p256dh,auth&platform=eq.web&p256dh=not.is.null&auth=not.is.null&user_id=in.(${userIds.join(',')})`,
         )) as Token[])
       : [];
+    // SET-02 알림 종류별 끄기: 꺼진 종류는 푸시만 건너뛴다 (클레임은 이미 끝 — 알림 탭 기록은 남고, 다시 켜도 밀린 것을 몰아 보내지 않음)
+    const prefs = new Map<string, { notify_reminders: boolean; notify_note_activity: boolean }>();
+    if (userIds.length) {
+      const rows = (await rest(`profiles?select=id,notify_reminders,notify_note_activity&id=in.(${userIds.join(',')})`)) as {
+        id: string;
+        notify_reminders: boolean;
+        notify_note_activity: boolean;
+      }[];
+      for (const p of rows) prefs.set(p.id, p);
+    }
+    const wants = (userId: string, kind: 'notify_reminders' | 'notify_note_activity') => prefs.get(userId)?.[kind] !== false;
     const byUser = new Map<string, Token[]>();
     for (const t of tokens) {
       // RULE-01: 푸시 서비스가 아닌 주소(SNS·내부 주소 등)로는 요청하지 않는다
@@ -109,12 +121,18 @@ Deno.serve(async (req) => {
     for (let i = 0; i < reminders.length; i += 10) {
       await Promise.all(
         reminders.slice(i, i + 10).map(async (r) => {
+          if (!wants(r.user_id, 'notify_reminders')) return;
           if (await deliver(r.user_id, reminderMessage(r), 24 * 60 * 60)) sentDeliveries.push(r.delivery_id);
         }),
       );
     }
     for (let i = 0; i < notes.length; i += 10) {
-      await Promise.all(notes.slice(i, i + 10).map((n) => deliver(n.user_id, noteActivityMessage(n), 6 * 60 * 60)));
+      await Promise.all(
+        notes
+          .slice(i, i + 10)
+          .filter((n) => wants(n.user_id, 'notify_note_activity'))
+          .map((n) => deliver(n.user_id, noteActivityMessage(n), 6 * 60 * 60)),
+      );
     }
 
     if (sentDeliveries.length) {

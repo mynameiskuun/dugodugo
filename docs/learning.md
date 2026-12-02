@@ -343,6 +343,30 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - **서비스 워커의 `notificationclick`**: 앱이 닫혀 있으면 `clients.openWindow`, 열려 있으면 그 창을 `focus` + `navigate`. 알림 데이터의 경로는 우리 앱 안 경로만(`/`로 시작, `//` 아님) 허용해 알림으로 다른 사이트를 열지 않게 한다.
 - **iPhone 제약**: iOS Safari는 **홈 화면에 추가한 PWA에서만** 웹 푸시를 받는다(일반 탭에는 `PushManager`가 없음) → 안내 문구로 설치를 유도. 권한 요청은 반드시 사용자 탭(버튼) 안에서.
 
+### M9-1 마이페이지 설정 · 시간대 · 계정 삭제 (SET-02, PRD 12장, AUTH-04)
+
+```
+[알림 토글] Switch → profiles.notify_* update (RLS: 본인) → 낙관적 반영, 실패하면 되돌림   features/settings/settings-api.ts
+            발송: dispatch_notifications가 받는 사람의 notify_* 를 읽어 꺼진 종류는 푸시만 건너뜀
+[시간대]   앱 열 때 기기 시간대 ≠ profiles.timezone → 보관함 배너 → profiles.timezone update
+            → (DB 트리거) 시간대 이름 확인 → recalc_reminders(옛 tz, 새 tz, now())          20261207000000_m9_settings.sql
+[계정 삭제] 확인창 → functions.invoke('delete_account') → (Edge Function) 본인 확인
+            → rpc prepare_account_deletion(노트 이전·삭제, 남의 노트 항목 삭제) → Storage 파일 삭제
+            → auth admin 사용자 삭제 → profiles부터 연쇄 삭제 → 앱은 이 기기 세션만 정리       supabase/functions/delete_account
+```
+
+- **트리거로 "바뀌면 따라 바뀌는 값" 지키기**: 시간대를 바꾸는 길이 앱의 마이페이지·배너·(앞으로) 다른 화면 어디든, DB 트리거가 예정 알림을 다시 계산한다. Spring이라면 `@PreUpdate`/도메인 서비스 한 곳에 두는 것과 같은 목적이지만, **어느 클라이언트가 직접 update해도** 빠지지 않는다. `before` 트리거는 검증(없는 시간대 거부), `after` 트리거는 다른 표 갱신 — JPA의 `@PrePersist`(검증)와 이벤트 리스너(후속 처리) 구분과 비슷.
+- **"이전 값"이 필요한 계산**: 기준일이 없던 반복 알림은 "만든 날"을 **옛 시간대**로 해석해야 같은 날짜가 된다. 트리거의 `old.timezone`/`new.timezone`으로 둘 다 받을 수 있다(Hibernate의 dirty checking으로 이전 상태를 보는 것과 비슷).
+- **끄기 = 숨기기가 아니라 "보내지 않기"**: 알림 종류를 꺼도 서버 클레임(기록·묶음 상태)은 계속 진행하고 푸시 단계만 건너뛴다. 끈 동안 쌓인 일을 큐에 남겨 두면 다시 켤 때 한꺼번에 쏟아진다 — 메시지 소비를 멈추는 것(pause)과 소비하되 버리는 것(drop)의 차이.
+- **계정 삭제는 "연쇄 삭제 + 예외 정리"**: 대부분의 표는 `on delete cascade`로 profiles를 따라 지워지지만, 소유권처럼 **남에게 넘겨야 하는 데이터**(공유 노트)는 연쇄 삭제하면 안 된다 → 삭제 전에 서버 함수가 넘기거나 지운다. FK가 막아 주기 때문에 정리를 빼먹으면 삭제 자체가 실패한다(안전한 실패). Spring Data의 `CascadeType.REMOVE`를 쓸지 말지 엔티티마다 정하는 것과 같은 판단.
+- **Storage 파일은 SQL로 못 지운다**: 행은 연쇄 삭제돼도 실제 파일은 Storage API로 지워야 한다(`storage.protect_delete`). 그래서 Edge Function이 `<사용자 id>/` 폴더를 재귀로 나열해 지운다 — S3의 "객체 삭제는 DB 트랜잭션 밖"과 같은 문제.
+- **"본인만"은 서버가 정한다**: 함수는 요청 본문의 사용자 id를 받지 않고, Authorization 토큰을 Auth 서버에 확인해 나온 id만 지운다. Spring Security에서 `@AuthenticationPrincipal`로 사용자를 꺼내고 `@RequestBody`의 id를 믿지 않는 것과 같다. 통합 테스트는 일부러 남의 id를 본문에 넣어 본다.
+- **멱등(여러 번 불러도 안전)한 단계로 나누기**: (1) 정리 (2) 파일 (3) 사용자 삭제 — 중간에 실패해도 다시 부르면 남은 단계만 실제로 일을 한다. 분산 트랜잭션 대신 재시도 가능한 단계(saga의 보상 없이 "앞으로만")로 설계.
+- **삭제 후 로그아웃**: 서버에 사용자가 없으므로 일반 로그아웃(서버에 세션 종료 요청)은 실패한다 → `signOut({ scope: 'local' })`로 이 기기 토큰만 지운다.
+
+---
+
+## 10. 추후 학습 필요
 ---
 
 ## 10. 추후 학습 필요
@@ -365,7 +389,8 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - [ ] IndexedDB(트랜잭션·버전 업그레이드·저장 한도와 브라우저의 데이터 삭제 정책) — 오프라인 대기열·스크린샷 보관·공유 이미지 보관함
 - [ ] Service Worker fetch 가로채기·Web Share Target Level 2(POST·files)·업데이트 시점(언제 새 sw.js가 제어하나) — `public/sw.js`
 - [ ] Postgres `security definer` 함수의 위험과 안전한 작성법(search_path 고정, 범위 최소화, 권한 revoke) — `20261202110000_shot_ocr_trigger_definer.sql`
-- [ ] Supabase Auth 관리 API와 DB 역할(`supabase_auth_admin`·`authenticated`·`service_role`) — 계정 삭제(AUTH-04) 전에
+- [ ] Supabase Auth 관리 API와 DB 역할(`supabase_auth_admin`·`authenticated`·`service_role`) — 계정 삭제(AUTH-04) 구현됨(9장 M9-1). 남은 것: 다른 기기 세션 즉시 무효화(토큰 만료 시간·refresh token 폐기), 삭제 감사 로그를 개인정보 없이 남기는 법
+- [ ] 개인정보 삭제 요구와 백업(PITR·일일 백업에 남은 데이터의 보존 기간) — "30일 내 영구 삭제"를 운영에서 지키려면 백업 보존 정책 확인 필요
 - [ ] PostgreSQL 트리거·`for update` 행 잠금·동시성(경합 시 10장 제한) — `20261202000000_m5_shots.sql`
 - [ ] Postgres advisory lock(`pg_advisory_xact_lock`)과 행 잠금의 차이, 키 설계(해시 충돌) — `20261203000000_cat02_category_manage.sql` 30개 제한
 - [ ] `pg_trgm` 인덱스·`ILIKE` 성능, `EXPLAIN ANALYZE` — M6 검색 구현됨(`20261204000000_m6_search.sql`, 5,000개 75ms). 남은 것: `EXPLAIN (ANALYZE, BUFFERS)`로 실행 계획 읽기, 사용자당 수만 개일 때 trigram·`pg_bigm` 비교

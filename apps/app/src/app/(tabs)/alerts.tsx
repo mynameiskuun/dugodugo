@@ -98,7 +98,7 @@ export default function AlertsScreen() {
                     </ThemedText>
                     <ThemedText type="small" themeColor="textSecondary">
                       {formatFireAt(d.fire_at, timeZone)}
-                      {d.sent_at ? '' : ' · 푸시로 보내지 못했어요'}
+                      {d.sent_at ? '' : ' · 푸시는 보내지 않았어요'}
                     </ThemedText>
                   </>
                 );
