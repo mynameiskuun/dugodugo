@@ -364,6 +364,12 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - **멱등(여러 번 불러도 안전)한 단계로 나누기**: (1) 정리 (2) 파일 (3) 사용자 삭제 — 중간에 실패해도 다시 부르면 남은 단계만 실제로 일을 한다. 분산 트랜잭션 대신 재시도 가능한 단계(saga의 보상 없이 "앞으로만")로 설계.
 - **삭제 후 로그아웃**: 서버에 사용자가 없으므로 일반 로그아웃(서버에 세션 종료 요청)은 실패한다 → `signOut({ scope: 'local' })`로 이 기기 토큰만 지운다.
 
+### M9-2 온보딩 (SET-03·04)
+
+- **한 번만 보여 주기 = 기기 저장소 플래그**: `useState(() => kvGetSync(key) === null)` — 첫 렌더 때 한 번 읽고, 닫을 때 `kvSetSync(key, '1')`. 웹은 localStorage(`lib/kv-storage.web.ts`). 서버 칸을 만들지 않은 이유: 기기마다 다시 보여도 문제없고 DB 마이그레이션이 필요 없다. Spring으로 치면 세션·쿠키에 "공지 닫음"을 두는 것.
+- **권한 요청은 사용자 클릭 안에서**: 브라우저는 `Notification.requestPermission()`을 사용자 동작(클릭) 안에서만 제대로 띄운다. 그래서 설명 시트의 [알림 켜기] 핸들러에서 곧바로 `enablePush`를 부른다(`features/onboarding/components/push-primer.tsx`). 앱을 열자마자 물으면 대부분 거부하고, 한 번 거부하면 사이트가 다시 물을 수 없다 — 그래서 SET-04가 "설명 먼저".
+- **규칙은 순수 함수, 화면은 얇게**: 보여 줄 페이지·조건은 `features/onboarding/onboarding-rules.ts`(단위 테스트), 화면 컴포넌트는 그 결과만 그린다.
+
 ---
 
 ## 10. 추후 학습 필요
