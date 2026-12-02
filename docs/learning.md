@@ -371,6 +371,12 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - **권한 요청은 사용자 클릭 안에서**: 브라우저는 `Notification.requestPermission()`을 사용자 동작(클릭) 안에서만 제대로 띄운다. 그래서 설명 시트의 [알림 켜기] 핸들러에서 곧바로 `enablePush`를 부른다(`features/onboarding/components/push-primer.tsx`). 앱을 열자마자 물으면 대부분 거부하고, 한 번 거부하면 사이트가 다시 물을 수 없다 — 그래서 SET-04가 "설명 먼저".
 - **규칙은 순수 함수, 화면은 얇게**: 보여 줄 페이지·조건은 `features/onboarding/onboarding-rules.ts`(단위 테스트), 화면 컴포넌트는 그 결과만 그린다.
 
+### M9 접근성 점검
+
+- **글자 대비(WCAG AA)**: 글자와 배경의 밝기 비율이 4.5:1 이상(큰 글자 3:1). 같은 색이라도 배경이 밝은·어두운 화면에서 결과가 달라서, 글자색은 `Colors.light/dark`(`constants/theme.ts`)에 두고 `ThemedText`가 테마에 맞춰 고른다(`link` 예).
+- **누르는 영역 ≠ 보이는 모양**: 바깥 `Pressable`을 44px로, 안쪽 `View`에 배경을 줘서 모양은 유지하고 누르기 쉽게(`features/items/components/chip.tsx`).
+- 화면 낭독기 이름은 RN의 `accessibilityLabel`이 웹에서 `aria-label`로 바뀐다 — Spring 화면(Thymeleaf)에서 `aria-label`을 직접 쓰는 것과 같다.
+
 ---
 
 ## 10. 추후 학습 필요
