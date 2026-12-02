@@ -46,10 +46,10 @@ describe('isIOSUserAgent', () => {
 });
 
 describe('REM-09 안내', () => {
-  it('거부: "알림이 꺼져 있어요" + 알림 탭에는 보인다는 안내', () => {
+  it('거부: "알림이 꺼져 있어요" + 알림 화면(상단 종 모양, 2026-12-02 탭에서 옮김)에는 보인다는 안내', () => {
     const n = pushNotice('denied')!;
     expect(n.title).toBe('알림이 꺼져 있어요');
-    expect(n.body).toMatch(/알림 탭/);
+    expect(n.body).toMatch(/종 모양\(알림\)에서 볼 수/);
   });
   it('허용이면 안내 없음, 나머지는 모두 안내', () => {
     expect(pushNotice('granted')).toBeNull();

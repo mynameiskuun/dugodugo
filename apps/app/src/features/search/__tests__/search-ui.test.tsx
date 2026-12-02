@@ -116,22 +116,21 @@ describe('SEARCH-01~03 S-SEARCH 화면', () => {
     expect(calls.retried).toBe(1);
   });
 
-  it('필터 칩: 알림 있음·완료만·카테고리를 켜고(카테고리는 다시 누르면 끔), 켜면 노트 제외 안내', async () => {
+  it('필터 칩(2026-12-02 개편): [전체] + 카테고리만 — 알림 있음·완료만 칩은 없다, 카테고리는 다시 누르거나 [전체]로 끔, 켜면 노트 제외 안내', async () => {
     const calls = await renderView();
-    await fireEvent.press(screen.getByRole('button', { name: '알림 있음' }));
-    await fireEvent.press(screen.getByRole('button', { name: '완료만' }));
+    expect(screen.queryByRole('button', { name: '알림 있음' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '완료만' })).toBeNull();
+    expect(screen.getByRole('button', { name: '카테고리 전체' })).toBeSelected();
     await fireEvent.press(screen.getByRole('button', { name: '카테고리 맛집' }));
-    expect(calls.filters).toEqual([
-      { ...NO_FILTERS, hasReminder: true },
-      { ...NO_FILTERS, doneOnly: true },
-      { ...NO_FILTERS, categoryId: 'c1' },
-    ]);
+    expect(calls.filters).toEqual([{ ...NO_FILTERS, categoryId: 'c1' }]);
     expect(screen.queryByText(/공유 노트 제외/)).toBeNull();
 
     const on = await renderView({ filters: { ...NO_FILTERS, categoryId: 'c1' } });
     expect(screen.getByText('필터를 켜면 내 항목에서만 찾아요 (공유 노트 제외)')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '카테고리 전체' })).not.toBeSelected();
     await fireEvent.press(screen.getByRole('button', { name: '카테고리 맛집' }));
-    expect(on.filters).toEqual([NO_FILTERS]);
+    await fireEvent.press(screen.getByRole('button', { name: '카테고리 전체' }));
+    expect(on.filters).toEqual([NO_FILTERS, NO_FILTERS]);
   });
 
   it('ITEM-02: 제목 없는 항목이 있으면 검색되지 않는다고 알린다', async () => {

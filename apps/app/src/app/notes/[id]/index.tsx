@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -18,12 +19,19 @@ import { useNote, useNoteAction, useNoteActivities, useNoteItems } from '@/featu
 import { addDirectItem, removeNoteItem, saveMemo, setLike, type NoteItem } from '@/features/notes/notes-request';
 import { useNoteRealtime } from '@/features/notes/use-note-realtime';
 import { useTheme } from '@/hooks/use-theme';
+import { kvGetSync, kvSetSync } from '@/lib/kv-storage';
 import { supabase } from '@/lib/supabase/client';
 
-/** S-NOTE 공유 노트 상세: 멤버, NOTE-04 메모, NOTE-05·06·07 항목·좋아요·빼기, NOTE-08 활동(최근 20개), NOTE-06 실시간 */
+/** 활동 영역 펼침 여부 (기기에 기억, 기본 접힘) */
+const ACTIVITY_OPEN_KEY = 'moa.note-activity-open';
+
+/**
+ * S-NOTE 공유 노트 상세: 멤버, NOTE-05·06·07 항목·좋아요·빼기, NOTE-04 메모, NOTE-08 활동(최근 20개, 접기·펼치기), NOTE-06 실시간.
+ * 2026-12-02 개편: 항목을 먼저, 직접 추가는 [＋ 항목 추가]로 펼침. ＋ 선택 창에서 오면 `add=1`(추가 칸 열림)·`created=1`(초대 권유)
+ */
 export default function NoteDetailScreen() {
   const theme = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, add, created } = useLocalSearchParams<{ id: string; add?: string; created?: string }>();
   const userId = useSession((s) => s.session?.user.id);
   const timeZone = useMyProfile(userId).data?.timezone;
   const note = useNote(id);
@@ -31,6 +39,12 @@ export default function NoteDetailScreen() {
   const activities = useNoteActivities(id);
   const action = useNoteAction(id, userId);
   const [removing, setRemoving] = useState<NoteItem | null>(null);
+  const [adding, setAdding] = useState(add === '1');
+  const [activityOpen, setActivityOpen] = useState(() => kvGetSync(ACTIVITY_OPEN_KEY) === '1');
+  function toggleActivity() {
+    kvSetSync(ACTIVITY_OPEN_KEY, activityOpen ? null : '1');
+    setActivityOpen(!activityOpen);
+  }
   useNoteRealtime(id, userId);
 
   if (note.isLoading) return <Center><ActivityIndicator /></Center>;
@@ -64,17 +78,21 @@ export default function NoteDetailScreen() {
           </Pressable>
         </Link>
 
-        <MemoEditor
-          memo={n.memo}
-          latest={{ updatedAt: n.memo_updated_at, updatedBy: n.memo_updated_by, updatedByName: n.memo_updated_by_name }}
-          myId={userId}
-          busy={action.busy}
-          timeZone={timeZone}
-          onSave={async (memo, base) => {
-            const r = await action.run(() => saveMemo(supabase, n.id, memo, base));
-            return r.ok ? r.value : undefined;
-          }}
-        />
+
+        {created === '1' && n.members.length === 1 ? (
+          <Link href={{ pathname: '/notes/[id]/members', params: { id: n.id } }} asChild>
+            <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.invite, { backgroundColor: theme.backgroundElement }])}>
+              <Icon name="users" color={theme.link} />
+              <View style={styles.flex}>
+                <ThemedText type="smallBold">친구를 초대해 함께 골라요</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  초대 링크를 만들어 보내면 바로 참여할 수 있어요
+                </ThemedText>
+              </View>
+              <Icon name="chevronRight" size={18} color={theme.textSecondary} />
+            </Pressable>
+          </Link>
+        ) : null}
 
         {action.error ? (
           <ThemedText accessibilityRole="alert" style={styles.error}>
@@ -83,8 +101,18 @@ export default function NoteDetailScreen() {
         ) : null}
 
         <View style={styles.section}>
-          <ThemedText type="smallBold">항목 {items.data?.length ?? 0}</ThemedText>
-          <AddItemForm busy={action.busy} onAdd={async (item) => (await action.run(() => addDirectItem(supabase, userId, n.id, item))).ok} />
+          <View style={styles.sectionHead}>
+            <ThemedText type="smallBold" style={styles.flex}>
+              항목 {items.data?.length ?? 0}
+            </ThemedText>
+            <Pressable accessibilityRole="button" accessibilityLabel={adding ? '항목 추가 닫기' : '항목 추가'} onPress={() => setAdding(!adding)} style={styles.headButton}>
+              <Icon name={adding ? 'x' : 'plus'} size={18} color={theme.link} />
+              <ThemedText type="linkPrimary">{adding ? '닫기' : '항목 추가'}</ThemedText>
+            </Pressable>
+          </View>
+          {adding ? (
+            <AddItemForm busy={action.busy} onAdd={async (item) => (await action.run(() => addDirectItem(supabase, userId, n.id, item))).ok} />
+          ) : null}
           {(items.data ?? []).map((it) => (
             <NoteItemRow
               key={it.id}
@@ -98,14 +126,37 @@ export default function NoteDetailScreen() {
           ))}
           {items.data && !items.data.length ? (
             <ThemedText type="small" themeColor="textSecondary">
-              보관함 항목 상세의 [공유 노트에 담기]나 위의 직접 추가로 항목을 모아 보세요
+              보관함 항목 상세의 [공유 노트에 담기]나 위의 [항목 추가]로 모아 보세요
             </ThemedText>
           ) : null}
         </View>
 
+        <MemoEditor
+          memo={n.memo}
+          latest={{ updatedAt: n.memo_updated_at, updatedBy: n.memo_updated_by, updatedByName: n.memo_updated_by_name }}
+          myId={userId}
+          busy={action.busy}
+          timeZone={timeZone}
+          onSave={async (memo, base) => {
+            const r = await action.run(() => saveMemo(supabase, n.id, memo, base));
+            return r.ok ? r.value : undefined;
+          }}
+        />
+
         <View style={styles.section}>
-          <ThemedText type="smallBold">활동</ThemedText>
-          {(activities.data ?? []).map((a) => (
+          {/* NOTE-08 활동: 제목 옆 아이콘으로 접기·펼치기 */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={activityOpen ? '활동 접기' : '활동 펼치기'}
+            accessibilityState={{ expanded: activityOpen }}
+            onPress={toggleActivity}
+            style={styles.sectionHead}>
+            <ThemedText type="smallBold" style={styles.flex}>
+              활동 {activities.data?.length ? activities.data.length : ''}
+            </ThemedText>
+            <Icon name={activityOpen ? 'chevronDown' : 'chevronRight'} size={20} color={theme.textSecondary} />
+          </Pressable>
+          {activityOpen && (activities.data ?? []).map((a) => (
             <View key={a.id} style={styles.activity}>
               <ThemedText type="small" style={styles.flex}>
                 {activityText(a, removedName(a.payload?.removed_user_id))}
@@ -149,5 +200,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   section: { gap: Spacing.two },
   activity: { flexDirection: 'row', gap: Spacing.two },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  headButton: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, minHeight: 44, paddingHorizontal: Spacing.two },
+  invite: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: 12 },
   error: { color: '#E5484D' },
 });

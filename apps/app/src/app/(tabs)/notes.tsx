@@ -1,10 +1,8 @@
 import { router } from 'expo-router';
-import { StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { NoteListView } from '@/features/notes/components/note-list-view';
 import { useMyNotes, useNoteAction } from '@/features/notes/notes-api';
@@ -27,10 +25,7 @@ export default function NotesScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView edges={['top']} style={styles.inner}>
-        <ThemedText type="subtitle" style={styles.title}>
-          공유 노트
-        </ThemedText>
+      <View style={styles.inner}>
         <NoteListView
           notes={notes.data ?? []}
           loading={notes.isLoading}
@@ -41,7 +36,7 @@ export default function NotesScreen() {
           onOpen={(id) => router.push({ pathname: '/notes/[id]', params: { id } })}
           onRetry={() => void notes.refetch()}
         />
-      </SafeAreaView>
+      </View>
     </ThemedView>
   );
 }
@@ -49,5 +44,4 @@ export default function NotesScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   inner: { flex: 1, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
-  title: { paddingHorizontal: Spacing.four, paddingTop: Spacing.three, paddingBottom: Spacing.two },
 });

@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -7,21 +7,25 @@ import { useTheme } from '@/hooks/use-theme';
 
 import { formatFireAt, reminderSummary, type Reminder } from '../reminder-rules';
 
-/** RESURF-03 홈 "다가오는 알림" (14일 이내 예정 알림 최대 2개 — homeUpcoming). 탭하면 항목 상세 */
+/** RESURF-03 "다가오는 알림" (14일 이내 예정 알림 최대 2개 — homeUpcoming). 탭하면 항목 상세. 2026-12-02부터 홈이 아니라 마이페이지(web-mvp 2-14) */
 export function UpcomingStrip({
   reminders,
   titleOf,
   timeZone,
+  heading = true,
+  style,
 }: {
   reminders: readonly Reminder[];
   titleOf: ReadonlyMap<string, string | null>;
   timeZone: string | undefined;
+  heading?: boolean;
+  style?: StyleProp<ViewStyle>;
 }) {
   const theme = useTheme();
   if (!reminders.length) return null;
   return (
-    <View style={styles.wrap}>
-      <ThemedText type="smallBold">다가오는 알림</ThemedText>
+    <View style={[styles.wrap, style]}>
+      {heading ? <ThemedText type="smallBold">다가오는 알림</ThemedText> : null}
       {reminders.map((r) => (
         <Link key={r.id} href={{ pathname: '/items/[id]', params: { id: r.item_id } }} asChild>
           <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.row, { backgroundColor: theme.backgroundElement }])}>

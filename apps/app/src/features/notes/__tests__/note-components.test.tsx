@@ -55,15 +55,18 @@ describe('NOTE-01·09 노트 목록', () => {
     expect(calls.opened).toEqual(['n1']);
   });
 
-  it('만들기: 이름을 다듬어 요청하고 칸을 비운다, 31자는 요청하지 않고 안내', async () => {
+  it('만들기: [새 공유 노트]를 눌러야 이름 칸이 열린다, 이름을 다듬어 요청하고 성공하면 칸을 닫는다, 31자는 요청하지 않고 안내', async () => {
     const calls = await renderList();
+    expect(screen.queryByLabelText('새 노트 이름')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '새 공유 노트' }));
     await fireEvent.changeText(screen.getByLabelText('새 노트 이름'), '가'.repeat(31));
     await fireEvent.press(screen.getByRole('button', { name: '노트 만들기' }));
     expect(screen.getByRole('alert')).toHaveTextContent('노트 이름은 30자까지예요');
+    expect(calls.created).toEqual([]);
     await fireEvent.changeText(screen.getByLabelText('새 노트 이름'), '  부산 여행 ');
     await fireEvent.press(screen.getByRole('button', { name: '노트 만들기' }));
     expect(calls.created).toEqual(['부산 여행']);
-    expect(screen.getByLabelText('새 노트 이름').props.value).toBe('');
+    expect(screen.queryByLabelText('새 노트 이름')).toBeNull();
   });
 
   it('노트가 없으면 안내, 불러오기 실패면 다시 시도', async () => {

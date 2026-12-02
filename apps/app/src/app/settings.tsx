@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -10,9 +10,11 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useMyProfile } from '@/features/auth/profile-api';
 import { writeCachedProfile } from '@/features/auth/profile-cache';
 import { signOut, signOutAfterAccountDeletion, useSession } from '@/features/auth/session';
-import { useCategories } from '@/features/items/items-api';
+import { useCategories, useItems } from '@/features/items/items-api';
 import { PushNotice } from '@/features/reminders/components/push-notice';
-import { usePushState } from '@/features/reminders/reminders-api';
+import { UpcomingStrip } from '@/features/reminders/components/upcoming-strip';
+import { homeUpcoming } from '@/features/reminders/reminder-rules';
+import { usePushState, useReminders } from '@/features/reminders/reminders-api';
 import { useNotifySettings, useTimezonePrompt } from '@/features/settings/settings-api';
 import { WelcomeGuide } from '@/features/onboarding/components/welcome-guide';
 import { DELETE_ACCOUNT_TEXT, notifyToggles, SETTINGS_ERROR, timezoneLabel, type SettingsError } from '@/features/settings/settings-rules';
@@ -23,7 +25,7 @@ import { enablePush, removePushSubscription } from '@/lib/web-push';
 
 /**
  * S-SET 마이페이지 (PRD 6.2 "설정 — 카테고리 관리, 알림, 내보내기, 계정 삭제").
- * 프로필 · 카테고리 관리(CAT-02) · 알림(SET-02 종류별 켜기·끄기, 이 기기 푸시 권한) · 시간대(PRD 12장) · 로그아웃 · 계정 삭제(AUTH-04).
+ * 프로필 · 다가오는 알림(RESURF-03, 2026-12-02 홈에서 옮김) · 카테고리 관리(CAT-02) · 알림(SET-02 종류별 켜기·끄기, 이 기기 푸시 권한) · 시간대(PRD 12장) · 로그아웃 · 계정 삭제(AUTH-04).
  * 내보내기(SET-01)는 하지 않음(2026-12-02 결정).
  */
 export default function MyPageScreen() {
@@ -35,6 +37,11 @@ export default function MyPageScreen() {
   const notify = useNotifySettings(userId);
   const timezone = useTimezonePrompt(userId, profile?.timezone);
   const [pushState, setPushState] = usePushState();
+  const { items } = useItems(userId);
+  const reminders = useReminders(userId);
+  const [now] = useState(() => new Date());
+  const upcoming = useMemo(() => homeUpcoming(reminders.data ?? [], now), [reminders.data, now]);
+  const titleOf = useMemo(() => new Map(items.map((i) => [i.id, i.title])), [items]);
   const [enabling, setEnabling] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -92,6 +99,28 @@ export default function MyPageScreen() {
           </View>
         )}
 
+        {/* RESURF-03 다가오는 알림 (14일 이내 최대 2개) — 전체는 알림 화면 */}
+        <View style={styles.section}>
+          <ThemedText type="smallBold" themeColor="textSecondary">
+            다가오는 알림
+          </ThemedText>
+          {upcoming.length ? (
+            <UpcomingStrip reminders={upcoming} titleOf={titleOf} timeZone={profile?.timezone} heading={false} style={styles.upcoming} />
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary">
+              2주 안에 예정된 알림이 없어요
+            </ThemedText>
+          )}
+          <Link href="/alerts" asChild>
+            <Pressable accessibilityRole="link" style={rowStyle}>
+              <ThemedText style={styles.flex}>전체 알림 보기</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                ›
+              </ThemedText>
+            </Pressable>
+          </Link>
+        </View>
+
         <View style={styles.section}>
           <ThemedText type="smallBold" themeColor="textSecondary">
             보관함
@@ -141,7 +170,7 @@ export default function MyPageScreen() {
             </ThemedText>
           ) : null}
           <ThemedText type="small" themeColor="textSecondary">
-            꺼도 알림 탭에는 남아요. 푸시만 보내지 않아요
+            꺼도 알림 화면에는 남아요. 푸시만 보내지 않아요
           </ThemedText>
         </View>
 
@@ -218,6 +247,7 @@ const styles = StyleSheet.create({
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#fff', fontWeight: 700 },
   section: { gap: Spacing.two },
+  upcoming: { marginTop: 0, paddingHorizontal: 0 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 52, borderRadius: 12, paddingHorizontal: Spacing.three },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 56, borderRadius: 12, padding: Spacing.three },
   linkButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },

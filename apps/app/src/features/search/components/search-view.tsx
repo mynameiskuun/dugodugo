@@ -45,8 +45,8 @@ export function SearchView(p: SearchViewProps) {
         style={[styles.input, WebFont, { color: theme.text, backgroundColor: theme.backgroundElement }]}
       />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips}>
-        <Chip label="알림 있음" selected={filters.hasReminder} onPress={() => set({ hasReminder: !filters.hasReminder })} />
-        <Chip label="완료만" selected={filters.doneOnly} onPress={() => set({ doneOnly: !filters.doneOnly })} />
+        {/* 2026-12-02: 알림 있음·완료만 칩은 뺐다. [전체] + 카테고리만 (web-mvp 2-14) */}
+        <Chip label="전체" accessibilityLabel="카테고리 전체" selected={filters.categoryId === null} onPress={() => set({ categoryId: null })} />
         {p.categories.map((c) => (
           <Chip
             key={c.id}
@@ -122,7 +122,7 @@ function Empty({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
-  input: { marginHorizontal: Spacing.four, minHeight: 48, borderRadius: 12, paddingHorizontal: Spacing.three, fontSize: 16 },
+  input: { marginHorizontal: Spacing.four, marginTop: Spacing.three, minHeight: 48, borderRadius: 12, paddingHorizontal: Spacing.three, fontSize: 16 },
   chipsScroll: { flexGrow: 0, flexShrink: 0, marginTop: Spacing.three },
   chips: { paddingHorizontal: Spacing.four, gap: Spacing.two },
   hint: { paddingHorizontal: Spacing.four, marginTop: Spacing.two },

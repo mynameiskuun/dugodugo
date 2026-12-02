@@ -46,17 +46,17 @@ export function pushNotice(state: PushState): { title: string; body: string } | 
     case 'denied':
       return {
         title: '알림이 꺼져 있어요',
-        body: '브라우저 설정에서 이 사이트의 알림을 허용해 주세요. 설정한 알림은 알림 탭에서 볼 수 있어요',
+        body: '브라우저 설정에서 이 사이트의 알림을 허용해 주세요. 설정한 알림은 위쪽 종 모양(알림)에서 볼 수 있어요',
       };
     case 'needs_install':
       return {
         title: '홈 화면에 추가하면 알림을 받을 수 있어요',
-        body: 'iPhone은 공유 버튼 → "홈 화면에 추가"로 설치한 뒤 그 앱에서 알림을 켜 주세요. 설정한 알림은 알림 탭에서 볼 수 있어요',
+        body: 'iPhone은 공유 버튼 → "홈 화면에 추가"로 설치한 뒤 그 앱에서 알림을 켜 주세요. 설정한 알림은 위쪽 종 모양(알림)에서 볼 수 있어요',
       };
     case 'unsupported':
-      return { title: '이 브라우저는 알림을 받을 수 없어요', body: '설정한 알림은 알림 탭에서 볼 수 있어요' };
+      return { title: '이 브라우저는 알림을 받을 수 없어요', body: '설정한 알림은 위쪽 종 모양(알림)에서 볼 수 있어요' };
     case 'unconfigured':
-      return { title: '알림 서버가 준비되지 않았어요', body: '설정한 알림은 알림 탭에서 볼 수 있어요' };
+      return { title: '알림 서버가 준비되지 않았어요', body: '설정한 알림은 위쪽 종 모양(알림)에서 볼 수 있어요' };
   }
 }
 

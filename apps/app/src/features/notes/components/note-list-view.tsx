@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { BottomTabInset, Spacing, WebFont } from '@/constants/theme';
+import { Icon } from '@/components/icon';
+import { BottomTabInset, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-import { activityText, checkNoteTitle, NOTE_ERROR, NOTE_TITLE_MAX, type NoteError } from '../note-rules';
+import { activityText, NOTE_ERROR, type NoteError } from '../note-rules';
 import type { NoteSummary } from '../notes-request';
 import { Avatar } from './avatar';
+import { NoteCreateForm } from './note-create-form';
 
 export type NoteListViewProps = {
   notes: readonly NoteSummary[];
@@ -20,45 +22,39 @@ export type NoteListViewProps = {
   onRetry: () => void;
 };
 
-/** S-NOTES: NOTE-01 노트 만들기 + NOTE-09 카드(이름·멤버 아바타·멤버 수·항목 수·마지막 활동) */
+/** S-NOTES: NOTE-01 노트 만들기([＋ 새 공유 노트]를 누르면 이름 칸) + NOTE-09 카드(이름·멤버 아바타·멤버 수·항목 수·마지막 활동) */
 export function NoteListView(p: NoteListViewProps) {
   const theme = useTheme();
-  const [title, setTitle] = useState('');
-  const [localError, setLocalError] = useState<NoteError | null>(null);
-  const shown = localError ?? p.error;
+  const [creating, setCreating] = useState(false);
 
-  async function create() {
-    const r = checkNoteTitle(title);
-    if (!r.ok) return setLocalError(r.reason);
-    setLocalError(null);
-    if (await p.onCreate(r.value)) setTitle('');
+  async function create(title: string) {
+    const ok = await p.onCreate(title);
+    if (ok) setCreating(false);
+    return ok;
   }
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.createRow}>
-        <TextInput
-          value={title}
-          onChangeText={setTitle}
-          onSubmitEditing={create}
-          placeholder={`새 노트 이름 (${NOTE_TITLE_MAX}자까지)`}
-          placeholderTextColor={theme.textSecondary}
-          accessibilityLabel="새 노트 이름"
-          style={[styles.input, WebFont, { color: theme.text, backgroundColor: theme.backgroundElement }]}
-        />
+      <View style={styles.head}>
+        <ThemedText type="smallBold" accessibilityRole="header" style={styles.flex}>
+          내 공유 노트 {p.notes.length ? p.notes.length : ''}
+        </ThemedText>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="노트 만들기"
-          accessibilityState={{ disabled: p.busy }}
-          disabled={p.busy}
-          onPress={create}
-          style={[styles.primary, p.busy && styles.disabled]}>
-          <ThemedText style={styles.primaryText}>만들기</ThemedText>
+          accessibilityLabel={creating ? '새 노트 만들기 닫기' : '새 공유 노트'}
+          onPress={() => setCreating(!creating)}
+          style={styles.headButton}>
+          <Icon name={creating ? 'x' : 'plus'} size={18} color={theme.link} />
+          <ThemedText type="linkPrimary">{creating ? '닫기' : '새 공유 노트'}</ThemedText>
         </Pressable>
       </View>
-      {shown ? (
+      {creating ? (
+        <View style={styles.createRow}>
+          <NoteCreateForm busy={p.busy} error={p.error} onCreate={create} autoFocus />
+        </View>
+      ) : p.error ? (
         <ThemedText accessibilityRole="alert" style={styles.error}>
-          {NOTE_ERROR[shown]}
+          {NOTE_ERROR[p.error]}
         </ThemedText>
       ) : null}
 
@@ -115,7 +111,15 @@ export function NoteListView(p: NoteListViewProps) {
                   </Pressable>
                 </>
               ) : (
-                <ThemedText themeColor="textSecondary">함께 고를 노트를 만들고 친구를 초대해 보세요</ThemedText>
+                <>
+                  <ThemedText themeColor="textSecondary">함께 고를 노트를 만들고 친구를 초대해 보세요</ThemedText>
+                  {!creating ? (
+                    <Pressable accessibilityRole="button" onPress={() => setCreating(true)} style={styles.cta}>
+                      <Icon name="plus" size={20} color="#fff" />
+                      <ThemedText style={styles.primaryText}>첫 공유 노트 만들기</ThemedText>
+                    </Pressable>
+                  ) : null}
+                </>
               )}
             </View>
           }
@@ -127,11 +131,11 @@ export function NoteListView(p: NoteListViewProps) {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
-  createRow: { flexDirection: 'row', gap: Spacing.two, paddingHorizontal: Spacing.four, flexShrink: 0 },
-  input: { flex: 1, minHeight: 48, borderRadius: 12, paddingHorizontal: Spacing.three, fontSize: 16 },
-  primary: { minHeight: 48, paddingHorizontal: Spacing.four, borderRadius: 12, backgroundColor: '#0B68CB', alignItems: 'center', justifyContent: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', paddingLeft: Spacing.four, paddingRight: Spacing.two, paddingTop: Spacing.two, flexShrink: 0 },
+  headButton: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, minHeight: 44, paddingHorizontal: Spacing.two },
+  createRow: { paddingHorizontal: Spacing.four, flexShrink: 0 },
   primaryText: { color: '#fff', fontWeight: 700 },
-  disabled: { opacity: 0.4 },
+  cta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 48, paddingHorizontal: Spacing.four, borderRadius: 12, backgroundColor: '#0B68CB' },
   error: { color: '#E5484D', paddingHorizontal: Spacing.four, marginTop: Spacing.two },
   list: { flex: 1 },
   listContent: { padding: Spacing.four, gap: Spacing.two, paddingBottom: BottomTabInset + Spacing.four },
