@@ -385,9 +385,14 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - **안쪽 스크롤 상자**: 바깥 `ScrollView` 안에 `maxHeight`를 준 `ScrollView`(`nestedScrollEnabled`) — 높이는 첫 카드의 `onLayout`으로 잰 값 × 5. 고정 px로 두면 글자 크기·기기에 따라 4.5개처럼 어긋난다.
 - **SVG 아이콘**: `react-native-svg`가 웹에서는 `<svg>`로 그려진다. 아이콘 폰트 전체를 받지 않고 쓰는 것만 경로로 넣는다(`components/icon.tsx`).
 
----
+### 운영 배포 준비 (배포 스위치·운영 CI·약관 화면)
 
-## 10. 추후 학습 필요
+- **브랜치 = 환경**: `dev` → 스테이징, `main` → 운영. Vercel은 `vercel.json`의 `ignoreCommand`(`scripts/vercel-ignore-build.sh`)가 브랜치 이름을 보고 빌드 여부를 정하고, 환경변수는 Vercel의 Preview(dev)·Production(main) 칸에서 따로 들어간다. Spring의 `application-staging.yml`·`application-prod.yml` 프로필을 배포 플랫폼이 골라 주는 것과 같다.
+- **안전장치는 "값이 없으면 실패"**: 운영 값을 넣기 전에 main을 켜 둬도, 빌드 첫 단계(`apps/app/scripts/check-web-env.mjs`)가 Supabase 주소·키가 없으면 빌드를 멈춘다 — 잘못된 배포 대신 실패한 빌드가 남는다.
+- **GitHub Environment 승인**: `.github/workflows/ci.yml`의 `prod-db` job에 `environment: production`을 걸면, 그 Environment의 secrets를 쓰고 **Required reviewers가 승인해야** job이 시작된다. 운영 DB 마이그레이션 앞에 사람 확인 한 번 — Jenkins 파이프라인의 `input` 단계와 같다.
+- **로그인 없이 여는 화면**: Expo Router의 `Stack.Protected` 밖에 둔 화면(`share`, `invite/[token]`, `privacy`, `terms` — `src/app/_layout.tsx`)은 로그인 상태와 상관없이 열린다. Spring Security의 `permitAll()` 경로와 같다. 로그인 상태가 바뀔 때만 화면을 옮기므로(`authTransitionTarget`, 첫 확정은 이동 없음) 주소로 바로 들어와도 그대로 보인다.
+- **약관 본문은 데이터로**: 문단 배열(`features/legal/legal-docs.ts`)을 공용 화면(`legal-doc-view.tsx`)이 그린다. 운영자·연락처 같은 값은 상수 한 곳에서 바꾼다.
+
 ---
 
 ## 10. 추후 학습 필요
@@ -423,8 +428,9 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - [ ] Web Push(VAPID)·iOS PWA 푸시 제약 — M8 구현됨(9장 M8). 남은 것: 푸시 서비스별 응답 코드·속도 제한(429·`Retry-After`), `pushsubscriptionchange`(구독 갱신) 처리, 발송 실패율 관측(PRD 11장)·재시도 정책(W-5), iOS 실기기 동작
 - [ ] pg_cron·pg_net·Vault 운영 — 실행 이력(`cron.job_run_details`)·응답(`net._http_response`) 정리 주기, 실패 알림, Vault 비밀값 교체 절차 (`20261206000000_m8_reminders.sql`)
 - [ ] 메시지 전달 보장(at-most-once·at-least-once·멱등 키)과 아웃박스 패턴 — 알림 재시도를 설계할 때
-- [ ] Vercel Preview/Production 환경변수·도메인·Deployment Protection
-- [ ] Supabase 마이그레이션 운영(`db push`, 롤백 전략, 스테이징→운영), 백업
+- [ ] Vercel Preview/Production 환경변수·도메인·Deployment Protection — 운영 절차는 `docs/deploy-production.md` 4장. 남은 것: DNS(A·CNAME 레코드, apex와 www), 롤백(이전 배포로 Promote), 요금제별 한도
+- [ ] Supabase 마이그레이션 운영(`db push`, 롤백 전략, 스테이징→운영), 백업 — CI `prod-db`(GitHub Environment 승인)로 적용. 남은 것: down 마이그레이션 없이 되돌리는 법(앞으로 고치는 마이그레이션), PITR·일일 백업 복구 연습, 큰 테이블 변경 시 잠금
+- [ ] 개인정보처리방침·이용약관 작성 기준(개인정보 보호법 필수 기재 사항, 국외 이전 고지, 만 14세 미만) — 초안 `features/legal/legal-docs.ts`, 법률 검토 필요
 - [ ] Sentry·PostHog 연동과 개인정보(RULE 준수 범위) — 2026-12-02 웹 MVP에서는 넣지 않기로 결정. 지표는 DB 쿼리로, 필요해지면 다시
 - [ ] Playwright E2E(오프라인·서비스 워커 포함) — M2·M3 테스트 공백
 

@@ -284,6 +284,17 @@ PRD 6장 화면 구성과 달라지는 결정. 서버 변경 없음.
 | 테스트 | 바뀐 요구사항에 맞춰 화면 테스트 2건 수정(검색 칩, 노트 만들기 버튼), 알림 안내 문구 1건. 수동(로컬, 390·320px): ＋ → 새 공유 노트 → 초대 권유·활동 접기, 다크 모드 전환·기억, 보관함 8개에서 상자 544px·안쪽 스크롤, 알림 화면 입력 안내, 마이페이지 다가오는 알림 |
 | 알려진 한계 | 보관함 목록이 FlatList(가상화)에서 일반 목록으로 — 항목이 수백 개면 느려질 수 있음. 네이티브(NativeTabs) 위 상단 바는 실기기 미확인 |
 
+## 2-15. 운영 배포 준비 (2026-12-03)
+
+| # | 결정 | 구현 |
+| --- | --- | --- |
+| 배포 스위치 | main = 운영. 지금 켜 두고, 운영 값이 없으면 빌드 검사가 막는다 | `scripts/vercel-ignore-build.sh` `DEPLOY_BRANCHES="dev main"`. Vercel Production 환경변수가 없으면 `check-web-env.mjs`가 실패 → 배포 안 됨 |
+| 운영 마이그레이션 | main push → 테스트 통과 → **GitHub Environment `production` 승인** → `db push`(seed 제외)·함수 배포 | `.github/workflows/ci.yml` `prod-db`. secrets 없으면 건너뜀 |
+| 약관 | 개인정보처리방침·이용약관 화면(PRD 9장 "OCR 텍스트 서버 저장 고지, 스크린샷 속 타인 정보 주의") | `/privacy`·`/terms`(로그인 없이 열림 — `_layout.tsx`의 보호 화면 밖). 로그인 화면 아래 "로그인하면 … 동의", 마이페이지 맨 아래. 본문 `features/legal/legal-docs.ts` — **법률 검토 전 초안**, 운영자·문의 메일·시행일은 `[ ]` 자리표시(공개 전 채움). 만 14세 미만 가입 불가로 적음 |
+| 콘솔 작업 | 운영용 카카오·Google 앱을 따로, Supabase 운영(Pro 권장, Email 공급자 끔), Vercel Production, GitHub Environment | `docs/deploy-production.md` |
+| 테스트 | 출시 우선 모드: 화면은 lint·typecheck + 브라우저 1회(390px, 로그아웃 상태 직접 접속·뒤로 가기 → 로그인, 로그인 화면·마이페이지 링크). CI yaml은 파싱만 확인 — 실제 동작은 첫 main push에서 |
+| 남은 것 | 서비스명(B6)·도메인 → PWA 이름·아이콘, 약관 자리표시 채우기, 법률 검토 |
+
 ## 3. 웹 MVP 오픈 이슈
 
 | # | 내용 | 결정 시점 |
