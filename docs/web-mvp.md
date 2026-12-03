@@ -85,7 +85,7 @@
 | PREVIEW-01 서버 og 조회 | Edge Function `fetch_open_metadata`(`supabase/functions/`). 입력 `{url}` → `{title, image_url, site_name}` 또는 `{skipped:true, reason}`. **og 태그만**(없으면 `<title>`), oEmbed 미사용(RULE-02). 실패해도 예외 없이 빈 값 + `failed`(timeout·network·http·not_html·redirects·login) |
 | PREVIEW-03 로그인 페이지 | 최종 페이지가 로그인 화면이면(로그인 전용 호스트 `nid.naver.com`·`accounts.google.com` 등, `login.`·`accounts.` 등으로 시작하는 호스트, `/login`·`/signin` 경로) `failed:login` → 제안·썸네일로 쓰지 않고 블록. 회원 전용 카페 글이 로그인 화면으로 넘어가는 경우 대비 |
 | RULE-01 | 폐쇄형 도메인이면 **요청하지 않고** `skipped:closed`. 리다이렉트는 `redirect:'manual'`로 직접 따라가며 **매 단계** 폐쇄형·내부 주소를 다시 검사(개방형 단축 링크 → instagram이면 그 앞에서 멈춤). 앱도 폐쇄형이면 부르지 않는다(이중 방어). 폐쇄형 도메인 목록은 앱 `platform.ts`와 같아야 하며 테스트가 검사 |
-| 제한 | 전체 5초(PRD 9장), 최대 리다이렉트 5번, 본문은 `</head>`까지(최대 2MB — YouTube는 og 태그가 약 0.9MB 지점), http(s)·기본 포트·공인 주소만(localhost·사설·링크 로컬·메타데이터 IP·IPv6 리터럴 차단). User-Agent는 위장하지 않음(`MoaLinkPreview/1.0`). charset은 Content-Type → `<meta charset>`(EUC-KR 대응) |
+| 제한 | 전체 5초(PRD 9장), 최대 리다이렉트 5번, 본문은 `</head>`까지(최대 2MB — YouTube는 og 태그가 약 0.9MB 지점), http(s)·기본 포트·공인 주소만(localhost·사설·링크 로컬·메타데이터 IP·IPv6 리터럴 차단). User-Agent는 위장하지 않음(`DugodugoLinkPreview/1.0`). charset은 Content-Type → `<meta charset>`(EUC-KR 대응) |
 | 호출 권한 | 로그인한 사용자만. **`verify_jwt`만으로는 부족** — 새 API 키 체계에서는 publishable key나 legacy anon JWT로 부른 요청도 게이트웨이를 통과한다 → 함수 안에서 Auth 서버(`/auth/v1/user`)로 사용자 확인, 아니면 401 `UNAUTHORIZED`. 함수 환경변수(`SUPABASE_URL`·`SUPABASE_ANON_KEY`)가 없으면 500 `SERVER_MISCONFIGURED`(401과 구분) |
 | 로그 (M4 완료 기준 근거) | 실제로 나간 요청마다 `{"fn","request":<호스트>,"blocked"}` 한 줄(`guardedFetch` 래퍼) + 호출마다 `{"fn","host","outcome"}`. 래퍼는 폐쇄형·내부 주소면 요청하지 않고 `blocked:true`를 남기는 마지막 방어선 → **스테이징 로그에서 폐쇄형 호스트의 `request` 줄이 0건이면 완료 기준 충족**(`blocked:true`가 보이면 버그). 실패 원인은 `console.error`, 오류 메시지 속 주소도 호스트로 바꿔 전체 주소는 남기지 않음 |
 | 앱 저장 | 루트 레이아웃이 og 값 없는 개방형 아이템을 최근 저장순으로 5개씩 순서대로 조회 → 결과를 **대기열 update**로 `og_image_url`·`og_title_suggestion`에 저장(업로드 전 새 아이템이면 생성 요청에 합쳐짐). 서버가 답하면 기기(`moa.ogAttempts`)에 기록해 7일간 다시 묻지 않음, 서버가 상대 사이트에 닿지 못한 일시 실패(timeout·network)는 1시간 뒤, 앱이 서버에 닿지 못하면(오프라인·401·5xx) 기록 없이 다음 기회에 |
@@ -300,7 +300,7 @@ PRD 6장 화면 구성과 달라지는 결정. 서버 변경 없음.
 | # | 결정 | 구현 |
 | --- | --- | --- |
 | 이름 | **두고두고**, 영문 **Dugodugo**. 콘셉트 "저장해 두고 나중에 언제든 꺼내 본다", 글로벌 대상 | 웹 검색으로 같은 이름 앱은 못 찾음. 도메인·상표(KIPRIS·USPTO)는 사용자 확인. 타갈로그어 dugo = "피" — 알고 결정 |
-| 바꾼 것 (사용자에게 보이는 이름) | 화면·PWA·알림 | 로그인 화면 제목·소개 문구, 상단 바 로고(`MOA` → `두고두고`, 320px에 맞게 글자 26→22), 초대 화면, 온보딩 안내, 폐쇄형 SNS 안내 문구, 약관(`SERVICE_NAME`), `manifest.webmanifest`·`app.json` 이름, `+html.tsx` 설명·og, 푸시 기본 제목(`sw.js`). "모아"와 같이 모음으로 끝나 조사(를·가)는 그대로 |
+| 바꾼 것 (사용자에게 보이는 이름) | 화면·PWA·알림 | 로그인 화면 제목·소개 문구, 상단 바 로고(`MOA` → `두고두고`, 320px에 맞게 글자 26→22), 초대 화면, 온보딩 안내, 폐쇄형 SNS 안내 문구, 약관(`SERVICE_NAME`), `manifest.webmanifest`·`app.json` 이름, `+html.tsx` 설명·og, 푸시 기본 제목(`sw.js`), 링크 미리보기 User-Agent(`DugodugoLinkPreview/1.0` — 상대 사이트 접속 로그에 남는 이름). "모아"와 같이 모음으로 끝나 조사(를·가)는 그대로 |
 | 바꾸지 않은 것 (내부 식별자) | 사용자 데이터·인프라가 이 이름에 묶여 있음 | 기기 저장 키 `moa.*`(바꾸면 화면 설정·오프라인 대기열이 사라짐), 서비스 워커 캐시 `moa-*`, Vault `moa_dispatch_*`·크론 이름, 저장소·`@moa/app`·Vercel·Supabase 프로젝트 이름 |
 | 나중에 | 네이티브 식별자(`slug`·`scheme` `moa`, `com.moa.app`)는 스토어에 올린 적이 없어 **Android 출시 전**에 바꾼다. 앱 아이콘은 새 디자인 필요. 영문 화면은 다국어(i18n) 작업 때 | handover |
 | 테스트 | 바뀐 문구에 맞춰 2건 수정(`item-input`, `sw-push`). 브라우저 320px: 상단 바·로그인·초대 화면 |
