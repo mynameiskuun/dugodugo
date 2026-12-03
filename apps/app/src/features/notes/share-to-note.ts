@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase/client';
 
 import type { NoteError } from './note-rules';
 import { addFromItem, NoteActionError } from './notes-request';
-import { waitUploaded } from './wait-uploaded';
+import { waitShotsUploaded, waitUploaded } from './wait-uploaded';
 
 type Source = { id: string; title: string; url: string | null; platform: string | null; category_name: string | null };
 
@@ -33,7 +33,10 @@ export function addSharedToNote(userId: string, noteId: string, src: Source) {
   return addSharedToNoteWith(
     {
       waitUploaded: (itemId) => waitUploaded(useOfflineQueue, itemId, UPLOAD_WAIT_MS),
-      add: (id, s) => addFromItem(supabase, userId, id, s),
+      add: async (id, s) => {
+        await waitShotsUploaded(useOfflineQueue, s.id, UPLOAD_WAIT_MS);
+        await addFromItem(supabase, userId, id, s);
+      },
     },
     noteId,
     src,

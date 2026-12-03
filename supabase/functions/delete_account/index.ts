@@ -1,6 +1,7 @@
 // AUTH-04 계정 삭제 (PRD 9장 delete_account). 로그인한 사용자가 **자기 계정만** 지운다 — 요청 본문의 id는 쓰지 않는다.
 // 순서: (1) DB 정리 RPC prepare_account_deletion — 소유 공유 노트는 가장 먼저 참여한 멤버에게 넘기고(없으면 삭제),
-//       남의 노트에 담은 항목 삭제(2026-12-02 결정) (2) Storage의 스크린샷 파일(<사용자 id>/…) 삭제
+//       남의 노트에 담은 항목 삭제(2026-12-02 결정) (2) Storage의 스크린샷 파일(<사용자 id>/…)과
+//       지워진 노트 항목의 노트 스크린샷(note-shots, 경로는 1이 돌려줌) 삭제
 //       (3) auth 사용자 삭제 → profiles부터 아이템·알림·구독·댓글·좋아요·멤버십까지 연쇄 삭제.
 // 어느 단계에서 실패해도 다시 부르면 이어서 끝난다(각 단계가 여러 번 실행돼도 안전). 30일 안 영구 삭제(AC)는 즉시 삭제로 충족.
 const CORS = {
@@ -10,6 +11,7 @@ const CORS = {
 };
 
 const SHOTS_BUCKET = 'shots';
+const NOTE_SHOTS_BUCKET = 'note-shots';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -73,9 +75,9 @@ Deno.serve(async (req) => {
 
   try {
     // (1) DB 정리
-    const summary = (await (
+    const { note_shot_paths: notePaths = [], ...summary } = (await (
       await ok(await admin('/rest/v1/rpc/prepare_account_deletion', { method: 'POST', body: { p_user: userId } }), 'prepare_account_deletion')
-    ).json()) as Record<string, number>;
+    ).json()) as Record<string, number> & { note_shot_paths?: string[] };
 
     // (2) 스크린샷 파일 (DB 행은 3에서 연쇄 삭제되지만 Storage 파일은 SQL로 지울 수 없다)
     const files = await listFiles(userId);
@@ -83,11 +85,16 @@ Deno.serve(async (req) => {
       await ok(await admin(`/storage/v1/object/${SHOTS_BUCKET}`, { method: 'DELETE', body: { prefixes: files.slice(i, i + 1000) } }), 'storage remove');
     }
 
+    // (2-2) 노트 스크린샷 파일 — 행은 1에서 이미 지워졌다. 다시 부르면 경로가 비어 있으므로, 여기서 실패하면 파일만 남는다(로그로 확인)
+    for (let i = 0; i < notePaths.length; i += 1000) {
+      await ok(await admin(`/storage/v1/object/${NOTE_SHOTS_BUCKET}`, { method: 'DELETE', body: { prefixes: notePaths.slice(i, i + 1000) } }), 'note storage remove');
+    }
+
     // (3) auth 사용자 삭제 → profiles 연쇄 삭제
     await ok(await admin(`/auth/v1/admin/users/${userId}`, { method: 'DELETE' }), 'auth delete');
 
-    console.log(JSON.stringify({ fn: 'delete_account', outcome: 'deleted', ...summary, removed_files: files.length }));
-    return json({ ok: true, ...summary, removed_files: files.length });
+    console.log(JSON.stringify({ fn: 'delete_account', outcome: 'deleted', ...summary, removed_files: files.length, removed_note_files: notePaths.length }));
+    return json({ ok: true, ...summary, removed_files: files.length, removed_note_files: notePaths.length });
   } catch (e) {
     console.error(JSON.stringify({ fn: 'delete_account', error: e instanceof Error ? e.message : String(e) }));
     return json({ error: { code: 'DELETE_FAILED', message: '계정을 삭제하지 못했어요. 다시 시도해 주세요' } }, 500);

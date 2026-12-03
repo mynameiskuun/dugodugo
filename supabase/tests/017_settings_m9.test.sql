@@ -138,7 +138,7 @@ select throws_ok($$delete from auth.users where id = 'a9000000-0000-0000-0000-00
   'AUTH-04 전제: 소유 노트가 있는 사용자는 준비 없이 지울 수 없다');
 
 select is(public.prepare_account_deletion('a9000000-0000-0000-0000-0000000000a1'),
-  '{"transferred_notes": 2, "deleted_notes": 1, "removed_note_items": 2}'::jsonb, 'AUTH-04: 넘긴 노트 2·지운 노트 1·지운 항목 2');
+  '{"transferred_notes": 2, "deleted_notes": 1, "removed_note_items": 2, "note_shot_paths": []}'::jsonb, 'AUTH-04: 넘긴 노트 2·지운 노트 1·지운 항목 2');
 select results_eq($$select owner_id from public.notes where id = 'a9200000-0000-0000-0000-000000000001'$$,
   $$values ('a9000000-0000-0000-0000-0000000000c3'::uuid)$$, 'AUTH-04: 소유 노트는 가장 먼저 참여한 멤버(C)에게');
 select results_eq($$select user_id, role from public.note_members where note_id = 'a9200000-0000-0000-0000-000000000001' order by user_id$$,
@@ -165,7 +165,7 @@ select results_eq($$select user_id from public.note_item_likes where note_item_i
 select is_empty($$select 1 from public.note_activities where actor_id = 'a9000000-0000-0000-0000-0000000000a1'$$,
   'AUTH-04: 떠나는 사람이 남긴 활동 기록도 삭제');
 select is(public.prepare_account_deletion('a9000000-0000-0000-0000-0000000000a1'),
-  '{"transferred_notes": 0, "deleted_notes": 0, "removed_note_items": 0}'::jsonb, 'AUTH-04: 같은 사용자로 다시 불러도 안전 (이미 정리돼 0건)');
+  '{"transferred_notes": 0, "deleted_notes": 0, "removed_note_items": 0, "note_shot_paths": []}'::jsonb, 'AUTH-04: 같은 사용자로 다시 불러도 안전 (이미 정리돼 0건)');
 select results_eq($$select owner_id from public.notes where id = 'a9200000-0000-0000-0000-000000000001'$$,
   $$values ('a9000000-0000-0000-0000-0000000000c3'::uuid)$$, 'AUTH-04: 다시 불러도 넘긴 소유자는 그대로');
 select ok(not has_function_privilege('authenticated', 'public.prepare_account_deletion(uuid)', 'execute')

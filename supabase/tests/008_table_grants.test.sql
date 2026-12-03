@@ -3,7 +3,7 @@
 -- 로컬 CLI는 자동 권한을 주므로, 기대 권한을 정확히 단언해야 스테이징과 같은 상태임을 보장할 수 있다.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(32);
 
 -- ── authenticated: 테이블 단위 권한 (TRUNCATE·REFERENCES·TRIGGER 없음). 컬럼 단위는 아래 set_eq
 select table_privs_are('public', 'categories', 'authenticated', array['SELECT','INSERT','UPDATE','DELETE'],
@@ -32,6 +32,8 @@ select table_privs_are('public', 'note_invites', 'authenticated', array['SELECT'
   'GRANT note_invites: 조회만 (생성·무효화는 RPC)');
 select table_privs_are('public', 'note_items', 'authenticated', array['SELECT','INSERT','DELETE'],
   'GRANT(PRD 8장) note_items: 조회·추가·빼기, 수정 없음');
+select table_privs_are('public', 'note_item_shots', 'authenticated', array['SELECT','INSERT'],
+  'GRANT note_item_shots: 조회·추가만 (수정·개별 삭제 없음 — 항목 빼기·노트 삭제로 연쇄 삭제)');
 select table_privs_are('public', 'note_item_likes', 'authenticated', array['SELECT','INSERT','DELETE'],
   'GRANT(PRD 8장) note_item_likes: 조회·좋아요·취소, 수정 없음');
 select table_privs_are('public', 'note_comments', 'authenticated', array['SELECT','INSERT','DELETE'],
@@ -63,7 +65,7 @@ select set_eq(
 select set_eq(
   $$select c.relname::text from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','p','v','m','f')$$,
   array['categories','items','item_shots','reminders','dismissed_merges','push_tokens','profiles',
-        'reminder_deliveries','notes','note_members','note_invites','note_items','note_item_likes',
+        'reminder_deliveries','notes','note_members','note_invites','note_items','note_item_shots','note_item_likes',
         'note_comments','note_activities','note_push_state'],
   'GRANT: public 테이블·뷰 목록이 권한 단언 대상과 일치'
 );
@@ -90,8 +92,8 @@ select is_empty(
 select set_eq(
   $$select p.proname::text from pg_proc p
     where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'EXECUTE')$$,
-  array['is_note_member','is_note_owner','note_id_of_item','shares_note_with','merge_items','reorder_categories','search','create_invite','invite_info','accept_invite','update_note_memo','transfer_ownership','my_notes','set_reminder'],
-  'GRANT authenticated: RLS 헬퍼 + merge_items(CLIP-03)·reorder_categories(CAT-02)·search(SEARCH)·노트 RPC(M7) 만 실행 가능 (트리거 함수는 API로 호출 불가)'
+  array['is_note_member','is_note_owner','note_id_of_item','shares_note_with','merge_items','reorder_categories','search','create_invite','invite_info','accept_invite','update_note_memo','transfer_ownership','my_notes','set_reminder','note_shot_path_allowed'],
+  'GRANT authenticated: RLS 헬퍼 + merge_items(CLIP-03)·reorder_categories(CAT-02)·search(SEARCH)·노트 RPC(M7)·노트 스크린샷 Storage 정책 헬퍼 만 실행 가능 (트리거 함수는 API로 호출 불가)'
 );
 select is_empty(
   $$select p.proname from pg_proc p
