@@ -125,6 +125,8 @@
 
 - `vercel.json`: 빌드 명령, 산출물 폴더(`apps/app/dist`), `rewrites`(nginx `try_files`와 비슷), 보안 헤더, `ignoreCommand`(dev 브랜치만 빌드).
 - 새 동적 화면을 추가하면 **rewrite와 `sw.js` 매핑 둘 다** 추가해야 새로고침·오프라인에서 열린다(M3 `/items/:id/input`).
+  - 정적 내보내기(`output: static`)는 `/notes/[id]`를 `notes/[id].html` **파일 하나**로 만든다. 앱 안에서 누르면 JS 라우터가 처리해 문제없지만, 주소로 바로 들어오면(초대 링크를 카톡에서 열기, 새로고침) Vercel이 `notes/abc.html`을 찾다 404를 낸다. Spring MVC로 치면 `@GetMapping("/notes/{id}")`가 없어 정적 리소스 핸들러만 도는 상태 — rewrite가 "이 패턴은 저 파일로"를 알려 준다.
+  - M7(공유 노트)에서 `/notes/:id`·`/notes/:id/members`·`/notes/:id/items/:itemId`·`/invite/:token`을 빠뜨려 초대 링크가 404였다(2026-12-03 수정, `vercel.json`·`apps/app/public/sw.js` `DYNAMIC`). 로컬 확인은 `vercel.json`의 rewrite를 그대로 읽는 정적 서버로 `curl` 상태 코드를 본다.
 - 환경변수는 Preview(dev 브랜치) 전용. `EXPO_PUBLIC_*`는 **빌드 때 번들에 박히는 공개 값**(Spring `application.yml`처럼 런타임 주입이 아님).
 
 ## 8. 테스트 도구
