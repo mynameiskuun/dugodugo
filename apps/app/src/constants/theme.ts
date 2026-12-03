@@ -12,6 +12,8 @@ export const Colors = {
     backgroundElement: '#F0F0F3',
     backgroundSelected: '#E0E1E6',
     textSecondary: '#60646C',
+    /** 링크 글자 — 흰 배경 대비 5.4 (WCAG AA) */
+    link: '#0B68CB',
   },
   dark: {
     text: '#ffffff',
@@ -19,6 +21,7 @@ export const Colors = {
     backgroundElement: '#212225',
     backgroundSelected: '#2E3135',
     textSecondary: '#B0B4BA',
+    link: '#3C87F7',
   },
 } as const;
 
@@ -42,12 +45,19 @@ export const Fonts = Platform.select({
     mono: 'monospace',
   },
   web: {
-    sans: "system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif",
+    /** Pretendard(OFL, public/fonts — +html.tsx에서 불러옴). 받기 전·실패 시 기기 글꼴 */
+    sans: "'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif",
     serif: 'ui-serif, serif',
     rounded: "ui-rounded, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif",
     mono: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
   },
 });
+
+/**
+ * 서비스 글꼴. 웹은 react-native-web이 Text·TextInput마다 기본 글꼴(System)을 직접 지정해서
+ * body 글꼴을 물려받지 못한다 — 글자를 그리는 컴포넌트에 이 스타일을 넣는다. 네이티브는 출시 때 expo-font로
+ */
+export const WebFont = Platform.OS === 'web' ? { fontFamily: Fonts.sans } : {};
 
 export const Spacing = {
   half: 2,

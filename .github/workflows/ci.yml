@@ -2,12 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
 
+# PR은 새 커밋이 오면 이전 실행을 취소. dev·main push는 취소하지 않는다 (스테이징 마이그레이션 중단 방지)
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   app:
@@ -46,3 +47,94 @@ jobs:
           version: 2.122.1
       - run: supabase db start
       - run: supabase test db
+
+  # dev에 반영된 마이그레이션·Edge Function을 Supabase 스테이징에 적용 (앱·DB 테스트 통과 후).
+  # secrets(STAGING_PROJECT_REF, STAGING_DB_PASSWORD, SUPABASE_ACCESS_TOKEN)가 없으면 건너뛴다 — docs/deploy-staging.md
+  # seed.sql(로컬 테스트 계정)은 적용하지 않는다.
+  staging-db:
+    name: Staging DB (migrations → Supabase 스테이징)
+    needs: [app, db]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: staging-db
+      cancel-in-progress: false
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+      STAGING_PROJECT_REF: ${{ secrets.STAGING_PROJECT_REF }}
+      # config.toml의 env() 치환용 (스테이징 OAuth 설정은 대시보드에서 관리, config push 안 함)
+      SUPABASE_AUTH_EXTERNAL_KAKAO_CLIENT_ID: ci-dummy
+      SUPABASE_AUTH_EXTERNAL_KAKAO_SECRET: ci-dummy
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ci-dummy
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ci-dummy
+    steps:
+      - name: Check staging secrets
+        id: secrets
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ] || [ -z "$STAGING_PROJECT_REF" ]; then
+            echo "::notice::스테이징 secrets 미설정 → 마이그레이션 적용 건너뜀 (docs/deploy-staging.md)"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.skip != 'true'
+      - uses: supabase/setup-cli@v1
+        if: steps.secrets.outputs.skip != 'true'
+        with:
+          version: 2.122.1
+      - name: Link staging project
+        if: steps.secrets.outputs.skip != 'true'
+        run: supabase link --project-ref "$STAGING_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+      - name: Push migrations (no seed)
+        if: steps.secrets.outputs.skip != 'true'
+        run: supabase db push --yes --password "$SUPABASE_DB_PASSWORD"
+      # PREVIEW-01 fetch_open_metadata 등 supabase/functions/* 배포. verify_jwt 등 설정은 config.toml의 [functions.*]
+      - name: Deploy Edge Functions
+        if: steps.secrets.outputs.skip != 'true'
+        run: supabase functions deploy --project-ref "$STAGING_PROJECT_REF" --use-api
+
+  # main(운영)에 반영된 마이그레이션·Edge Function을 Supabase 운영 프로젝트에 적용 (앱·DB 테스트 통과 후).
+  # GitHub Environment `production`의 secrets(PROD_PROJECT_REF, PROD_DB_PASSWORD, SUPABASE_ACCESS_TOKEN)를 쓴다.
+  # Environment에 승인자(Required reviewers)를 지정하면 승인 후에만 적용된다. secrets가 없으면 건너뛴다 — docs/deploy-production.md
+  # seed.sql(로컬 테스트 계정)은 적용하지 않는다.
+  prod-db:
+    name: Production DB (migrations → Supabase 운영)
+    needs: [app, db]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: prod-db
+      cancel-in-progress: false
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.PROD_DB_PASSWORD }}
+      PROD_PROJECT_REF: ${{ secrets.PROD_PROJECT_REF }}
+      # config.toml의 env() 치환용 (운영 OAuth 설정은 대시보드에서 관리, config push 안 함)
+      SUPABASE_AUTH_EXTERNAL_KAKAO_CLIENT_ID: ci-dummy
+      SUPABASE_AUTH_EXTERNAL_KAKAO_SECRET: ci-dummy
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ci-dummy
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ci-dummy
+    steps:
+      - name: Check production secrets
+        id: secrets
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ] || [ -z "$PROD_PROJECT_REF" ]; then
+            echo "::notice::운영 secrets 미설정 → 마이그레이션 적용 건너뜀 (docs/deploy-production.md)"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.skip != 'true'
+      - uses: supabase/setup-cli@v1
+        if: steps.secrets.outputs.skip != 'true'
+        with:
+          version: 2.122.1
+      - name: Link production project
+        if: steps.secrets.outputs.skip != 'true'
+        run: supabase link --project-ref "$PROD_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+      - name: Push migrations (no seed)
+        if: steps.secrets.outputs.skip != 'true'
+        run: supabase db push --yes --password "$SUPABASE_DB_PASSWORD"
+      - name: Deploy Edge Functions
+        if: steps.secrets.outputs.skip != 'true'
+        run: supabase functions deploy --project-ref "$PROD_PROJECT_REF" --use-api

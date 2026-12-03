@@ -5,6 +5,8 @@
 //   - EXPO_PUBLIC_SUPABASE_URL / _ANON_KEY 필수, URL은 https 이고 로컬·사설망이 아니어야 한다
 //   - 개발용 테스트 로그인 비밀번호(EXPO_PUBLIC_DEV_LOGIN_PASSWORD)가 없어야 한다
 // 어디서든: 키 자리에 secret / service_role 키가 들어가면 실패.
+// M8 웹 푸시: EXPO_PUBLIC_VAPID_PUBLIC_KEY 는 공개키(65바이트)여야 한다 — 비밀키(32바이트)를 넣으면 실패.
+//   Vercel에서 없으면 경고만(빌드는 됨, 앱은 "알림 서버가 준비되지 않았어요"로 안내).
 // 로컬 빌드는 Expo가 .env.local 을 직접 읽으므로 프로세스 환경변수에 없는 값은 검사하지 않는다.
 
 const env = process.env;
@@ -12,6 +14,20 @@ const onVercel = !!env.VERCEL;
 const url = env.EXPO_PUBLIC_SUPABASE_URL;
 const key = env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 const errors = [];
+const warnings = [];
+const vapid = env.EXPO_PUBLIC_VAPID_PUBLIC_KEY;
+
+if (vapid) {
+  const bytes = /^[A-Za-z0-9_-]+$/.test(vapid) ? Buffer.from(vapid, 'base64url') : null;
+  if (!bytes || bytes.length !== 65 || bytes[0] !== 4) {
+    errors.push(
+      'EXPO_PUBLIC_VAPID_PUBLIC_KEY 가 VAPID 공개키(base64url 65바이트) 형식이 아닙니다.' +
+        (bytes && bytes.length === 32 ? ' 비밀키를 넣은 것 같습니다 — 비밀키는 Supabase 시크릿에만 둡니다.' : ''),
+    );
+  }
+} else if (onVercel) {
+  warnings.push('EXPO_PUBLIC_VAPID_PUBLIC_KEY 가 없습니다 — 웹 푸시 알림을 켤 수 없습니다 (docs/deploy-staging.md).');
+}
 
 if (key && isSecretKey(key)) {
   errors.push('EXPO_PUBLIC_SUPABASE_ANON_KEY 에 secret / service_role 키가 들어 있습니다. Publishable key(sb_publishable_...)를 넣으세요.');
@@ -37,6 +53,7 @@ if (onVercel) {
   }
 }
 
+for (const w of warnings) console.warn(`경고: ${w}`);
 if (errors.length) {
   console.error('웹 빌드 환경변수 검사 실패:\n- ' + errors.join('\n- '));
   process.exit(1);

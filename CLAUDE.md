@@ -1,4 +1,6 @@
-# 모아 (가칭)
+# 두고두고 (Dugodugo)
+
+> 2026-12-03 서비스명 확정(이전 가칭 "모아"). 저장소·패키지(`@moa/app`)·기기 저장 키(`moa.*`)·인프라 이름은 그대로 둔다 — `docs/web-mvp.md` 2-16.
 
 SNS 저장 게시물 통합 보관·공유 앱. **요구사항의 원본은 `docs/PRD.md`**, 웹 MVP에서 달라지는 점은 **`docs/web-mvp.md`** — 작업 전에 해당 요구사항 ID 섹션과 함께 읽는다.
 
@@ -15,6 +17,12 @@ SNS 저장 게시물 통합 보관·공유 앱. **요구사항의 원본은 `doc
 - 요구사항 ID(`SHARE-01` 등)를 커밋 메시지·테스트 이름에 사용. 수용 기준(AC)을 만족하는 테스트를 함께 작성.
 - 구현 대상은 P0. 마일스톤 순서는 PRD 14장(M0~M9).
 - 권한은 서버 RLS로 강제. 클라이언트 숨김만으로 처리하지 않는다.
+- 새 테이블·함수는 같은 마이그레이션에서 `grant`를 명시한다 (Supabase 새 기본값: 자동 권한 없음, 로컬도 동일하게 맞춤). `supabase/tests/008_table_grants.test.sql`도 함께 갱신.
+
+## 브랜치 규칙 (상세: `docs/deploy-staging.md` 0장)
+- 흐름: **`dev`에서 기능 브랜치(`feat/…`, `fix/…`, `chore/…`) 생성 → PR로 `dev` merge → 스테이징에서 확인 → `dev`→`main` PR로 최종 merge**.
+- 작업 시작 시 최신 `origin/dev`에서 분기한다. `dev`·`main`에 직접 커밋·push하지 않는다. PR 대상은 기본 `dev`.
+- 테스트용 설정값(Vercel Preview 환경변수, Supabase 스테이징 Site URL·Redirect URLs, GitHub secrets)은 모두 `dev` 기준. Vercel은 `dev`(스테이징)·`main`(운영)만 배포(`scripts/vercel-ignore-build.sh`), CI는 `dev` push 시 스테이징, `main` push 시 GitHub Environment `production` 승인 후 운영에 마이그레이션 적용. 운영 설정은 `docs/deploy-production.md`.
 
 ## 테스트 규칙 (상세: `docs/testing.md`)
 - 기대값은 PRD의 AC·표에서 가져온다. 구현을 보고 기대값을 만들지 않는다.
@@ -22,6 +30,12 @@ SNS 저장 게시물 통합 보관·공유 앱. **요구사항의 원본은 `doc
 - DB·RLS·RPC는 모킹 금지 — 로컬 Supabase(pgTAP/실제 클라이언트)로 검증.
 - 실패하는 테스트를 skip·삭제·기대값 변경으로 통과시키지 않는다.
 - 기능 단위 완료 시 `test-reviewer` 에이전트로 AC 대조 리뷰. DB 변경 시 `pnpm db:test` 별도 실행 (Stop 훅은 lint·typecheck·test만).
+
+## 학습 노트 규칙 (상세: `docs/learning.md`)
+- 사용자는 **Spring Boot 기반 백엔드 개발자**다. Supabase·React·TypeScript·Expo·PWA·Vercel 등은 익숙하지 않을 수 있다.
+- **모든 작업 건에서** 요구사항 구현에 쓴 기술·기능의 플로우, 코드를 직관적으로 읽는 데 필요한 기반 지식을 `docs/learning.md`에 추가·갱신한다. 가능하면 Spring 대응 개념으로 설명하고, 코드 위치(`파일:줄` 또는 파일 경로)를 남긴다.
+- 문서 끝의 **"추후 학습 필요"** 목록에 앞으로 개발·운영에 필요한 기술·지식을 쌓는다. 이미 있는 항목은 중복 추가하지 말고 보강한다.
+- 작업을 마칠 때 보고에 학습 노트에서 무엇을 추가했는지 한 줄로 알린다.
 
 ## 확정된 기술 결정 (2026-11-26)
 | 영역 | 결정 |
@@ -38,7 +52,7 @@ SNS 저장 게시물 통합 보관·공유 앱. **요구사항의 원본은 `doc
 | 상태 | Zustand + React Query. 오프라인 대기열(`lib/offline-queue`): 네이티브 expo-sqlite kv-store / 웹 IndexedDB + 서비스 워커 앱 셸 캐시 (M2 구현, `docs/web-mvp.md` 2-1) |
 | 테스트 | Jest(jest-expo), pgTAP(`supabase/tests`), E2E는 웹 기준 Playwright 검토(M2) — 네이티브는 Maestro |
 | 패키지 | pnpm workspace (`node-linker=hoisted`), 의존성 빌드 스크립트는 `pnpm-workspace.yaml`의 `allowBuilds`로만 허용 |
-| 분석·관측 | PostHog, Sentry |
+| 분석·관측 | **웹 MVP에서는 넣지 않음**(2026-12-02 결정: PostHog·Sentry·발송 실패율 대시보드 제외, 지표는 DB 쿼리). 필요해지면 PostHog, Sentry |
 | 검색 | `pg_trgm`으로 시작, `pg_bigm` 전환은 M6에서 결정 |
 
 ## 명령어
@@ -50,5 +64,5 @@ pnpm --filter @moa/app build:web            # 웹 정적 빌드 → apps/app/dis
 pnpm db:start | db:reset | db:test | db:types
 cd apps/app && npx expo install <pkg>       # 앱 의존성은 항상 expo install로 (SDK 호환 버전)
 ```
-환경별(웹·Windows/Android·Mac/iOS) 빌드·확인 명령은 **`docs/build-commands.md`** 참고. 스테이징(Supabase 스테이징 + Vercel Preview, 실제 OAuth) 설정은 **`docs/deploy-staging.md`**.
+환경별(웹·Windows/Android·Mac/iOS) 빌드·확인 명령은 **`docs/build-commands.md`** 참고. 스테이징(Supabase 스테이징 + Vercel Preview, 실제 OAuth) 설정은 **`docs/deploy-staging.md`**, 운영은 **`docs/deploy-production.md`**.
 Expo API는 SDK마다 바뀐다 — `apps/app/AGENTS.md` 참고, 기억이 아니라 버전별 문서를 확인할 것.

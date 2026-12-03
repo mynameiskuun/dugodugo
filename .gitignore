@@ -21,6 +21,8 @@ apps/app/android/
 *.key
 *.mobileprovision
 expo-env.d.ts
+# SHOT-04 OCR 파일 (scripts/copy-ocr-assets.mjs가 빌드 때 복사)
+apps/app/public/ocr/
 
 # Supabase
 supabase/.branches/

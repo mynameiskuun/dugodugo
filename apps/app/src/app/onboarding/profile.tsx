@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, WebFont } from '@/constants/theme';
 import { useCreateProfile } from '@/features/auth/profile-api';
 import {
   AVATAR_COLORS,
@@ -58,7 +58,7 @@ export default function ProfileOnboardingScreen() {
             autoFocus
             returnKeyType="done"
             onSubmitEditing={onSubmit}
-            style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+            style={[styles.input, WebFont, { color: theme.text, backgroundColor: theme.backgroundElement }]}
           />
           {showError && (
             <ThemedText type="small" style={styles.error} accessibilityRole="alert">
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   swatch: { width: 44, height: 44, borderRadius: 22 },
   error: { color: '#E5484D' },
   footer: { gap: Spacing.two, marginBottom: Spacing.four },
-  primary: { minHeight: 52, borderRadius: 12, backgroundColor: '#208AEF', alignItems: 'center', justifyContent: 'center' },
+  primary: { minHeight: 52, borderRadius: 12, backgroundColor: '#0B68CB', alignItems: 'center', justifyContent: 'center' },
   primaryText: { color: '#fff', fontWeight: 700 },
   secondary: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

@@ -31,3 +31,9 @@ on conflict do nothing;
 insert into public.profiles (id, display_name, avatar_color)
 values ('d0000000-0000-4000-8000-000000000001', '개발자', '#208AEF')
 on conflict (id) do nothing;
+
+-- M8 알림 발송(로컬): pg_cron이 1분마다 부를 Edge Function 주소·비밀값 (public.run_dispatch가 Vault에서 읽는다).
+-- 로컬 테스트 값이다 — scripts/env-local.mjs 가 같은 DISPATCH_SECRET을 supabase/functions/.env 에 넣는다.
+-- 운영·스테이징은 SQL Editor에서 실제 값으로 직접 만든다 (docs/deploy-staging.md).
+select vault.create_secret('http://kong:8000/functions/v1/dispatch_notifications', 'moa_dispatch_url');
+select vault.create_secret('local-dispatch-secret', 'moa_dispatch_secret');

@@ -58,6 +58,7 @@
 | CLIP-03 병합 | 4분 59초·5분 0초·5분 1초, [아니요] 후 같은 쌍 재제안 없음 |
 | SEARCH | 일치 필드 우선순위(제목>카테고리>메모>OCR), 필터 시 노트 결과 제외, 1글자 |
 | NOTE·RLS | **권한표 모든 행 × (소유자·멤버·비멤버·비로그인)**. 허용과 거부 둘 다 |
+| GRANT | 새 테이블·함수는 `supabase/tests/008_table_grants.test.sql`에 역할별 권한(`table_privs_are`)을 추가. 로컬도 자동 권한이 없으므로 grant를 빠뜨리면 RLS 테스트부터 42501로 실패한다 |
 | NOTE 한도 | 멤버 20명째 성공·21명째 실패, 항목 300·301 |
 | REM | 날짜 기준 4가지 시점, 반복 3가지 주기, 1/31 + 매달, 시간대 경계, 과거 시각 거부, `dispatch_reminders` 2회 연속 실행 시 1회만 발송 |
 | RULE | 폐쇄형 URL로 Edge Function 호출 시 외부 요청 0건, 기기 미리보기 이미지가 서버로 전송되는 경로 없음 |
@@ -79,6 +80,7 @@
 | 단위·컴포넌트 (Jest) | `apps/app/src/**/__tests__/*.test.ts(x)` | `pnpm test` |
 | DB·RLS (pgTAP) | `supabase/tests/*.test.sql` | `pnpm db:test` (Docker 필요) |
 | 통합 (Jest + 실제 로컬 Supabase API·RLS) | `apps/app/src/**/__integration__/*.int.test.ts` | `pnpm test:integration` (`pnpm db:start` 필요, `pnpm test`·Stop 훅·CI에는 미포함) |
+| 성능 (Jest + 실제 로컬 Supabase, 대량 데이터) | `apps/app/src/**/__perf__/*.perf.test.ts` | `pnpm test:perf` (`pnpm db:start` 필요, 한 번에 하나씩). 통합 테스트와 동시에 돌리면 서로 부하를 줘 시간 초과·측정값 왜곡이 생겨 분리했다 |
 | E2E (Playwright 검토) | `e2e/` | 추후 추가 |
 
 ---

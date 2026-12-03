@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -14,14 +14,18 @@ export function Chip({ label, selected, onPress, accessibilityLabel }: Props) {
       accessibilityState={{ selected }}
       accessibilityLabel={accessibilityLabel ?? label}
       onPress={onPress}
-      style={[styles.chip, { backgroundColor: selected ? theme.text : theme.backgroundElement }]}>
-      <ThemedText type="small" style={{ color: selected ? theme.background : theme.text }}>
-        {label}
-      </ThemedText>
+      style={styles.hit}>
+      <View style={[styles.chip, { backgroundColor: selected ? theme.text : theme.backgroundElement }]}>
+        <ThemedText type="small" style={{ color: selected ? theme.background : theme.text }}>
+          {label}
+        </ThemedText>
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  /** 누르는 영역 44px (PRD 11장 최소 터치 44pt) */
+  hit: { minHeight: 44, justifyContent: 'center' },
   chip: { minHeight: 36, paddingHorizontal: Spacing.three, borderRadius: 18, justifyContent: 'center' },
 });

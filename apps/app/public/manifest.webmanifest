@@ -1,7 +1,7 @@
 {
-  "name": "모아",
-  "short_name": "모아",
-  "description": "여러 SNS에서 저장한 게시물을 한곳에 모으고, 같이 고르는 앱",
+  "name": "두고두고",
+  "short_name": "두고두고",
+  "description": "SNS에 저장한 게시물을 모아 두고, 언제든 다시 꺼내 보는 앱 (Dugodugo)",
   "lang": "ko",
   "start_url": "/",
   "scope": "/",
@@ -14,7 +14,13 @@
   ],
   "share_target": {
     "action": "/share",
-    "method": "GET",
-    "params": { "title": "title", "text": "text", "url": "url" }
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [{ "name": "shots", "accept": ["image/*"] }]
+    }
   }
 }

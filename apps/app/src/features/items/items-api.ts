@@ -6,6 +6,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useMemo } from 'react';
 
+import { deletingIdsOf, findSavedByUrl, pickDuplicate } from '@/features/share/duplicate';
+import { cleanupShotBlobs, dropOcrJobsOf } from '@/features/shots/shots-api';
 import { kvGetSync, kvSetSync } from '@/lib/kv-storage';
 import { applyOps } from '@/lib/offline-queue/queue';
 import { addOp, startSync, useOfflineQueue } from '@/lib/offline-queue/sync';
@@ -14,7 +16,7 @@ import { supabase } from '@/lib/supabase/client';
 import { categoriesCacheKey, parseCachedCategories } from './category-cache';
 import { sendOp } from './item-remote';
 import { toggleDone } from './item-rules';
-import { ITEM_COLUMNS, type Category, type Item, type ItemCreate, type ItemPatch } from './types';
+import { ITEM_COLUMNS, type Category, type Item, type ItemCreate, type ItemPatch, type LinkPatch, type MetaPatch } from './types';
 
 const itemsKey = (userId: string | undefined) => ['items', userId] as const;
 const categoriesKey = (userId: string | undefined) => ['categories', userId] as const;
@@ -28,7 +30,10 @@ export function useItemSync(userId: string | undefined) {
       userId,
       send: (op) => sendOp(supabase, op),
       // 다시 읽기가 끝날 때까지 반영된 작업을 화면에 유지한다 (깜빡임 방지)
-      onSynced: () => qc.invalidateQueries({ queryKey: itemsKey(userId) }),
+      onSynced: async () => {
+        await Promise.all([qc.invalidateQueries({ queryKey: itemsKey(userId) }), qc.invalidateQueries({ queryKey: ['shots', userId] })]);
+        void cleanupShotBlobs(); // 업로드가 끝난 장의 기기 이미지 정리 (OCR 대기 중이면 남긴다)
+      },
     });
   }, [userId, qc]);
 }
@@ -54,7 +59,14 @@ export function useItems(userId: string | undefined) {
     () => (userId ? applyOps(server.data ?? [], [...confirmed, ...ops], userId) : []),
     [server.data, confirmed, ops, userId],
   );
-  return { items, isLoading: server.isLoading && !items.length, error: server.error, refetch: server.refetch };
+  return {
+    items,
+    isLoading: server.isLoading && !items.length,
+    /** 서버 목록 조회가 한 번 끝났는지(성공·실패 모두). 게이트(ITEM-03)·배지(ITEM-05) 판정 시점 */
+    fetched: server.isFetched,
+    error: server.error,
+    refetch: server.refetch,
+  };
 }
 
 export function useItem(userId: string | undefined, id: string | undefined) {
@@ -87,12 +99,21 @@ export async function createItem(userId: string, data: Omit<ItemCreate, 'id'>): 
   return id;
 }
 
-export function updateItem(userId: string, id: string, data: ItemPatch) {
+export function updateItem(userId: string, id: string, data: ItemPatch & MetaPatch & LinkPatch) {
   return addOp({ opId: randomUUID(), kind: 'update', id, userId, at: now(), data });
 }
 
-export function deleteItem(userId: string, id: string) {
-  return addOp({ opId: randomUUID(), kind: 'delete', id, userId, at: now() });
+export async function deleteItem(userId: string, id: string) {
+  dropOcrJobsOf(id); // 지울 아이템의 장을 OCR할 필요 없다
+  await addOp({ opId: randomUUID(), kind: 'delete', id, userId, at: now() });
+  void cleanupShotBlobs();
+}
+
+/** SHARE-09: 같은 정규화 URL의 내 기존 항목 id (서버 + 업로드 대기 작업). 오프라인이면 기기 목록만 본다 */
+export async function findExistingItem(userId: string, url: string, localItems: readonly Item[]): Promise<string | null> {
+  const deletingIds = deletingIdsOf(useOfflineQueue.getState().ops, userId);
+  const serverRows = await findSavedByUrl(supabase, url);
+  return pickDuplicate({ url, serverRows, localItems, deletingIds });
 }
 
 /** RECORD-01 */

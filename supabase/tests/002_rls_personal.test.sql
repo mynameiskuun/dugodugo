@@ -12,8 +12,9 @@ insert into public.profiles (id, display_name, avatar_color) values
   ('bbbbbbbb-0000-0000-0000-000000000002', '사용자B', '#E5484D');
 insert into public.items (id, user_id, title, memo) values
   ('11111111-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'A의 아이템', 'A 메모');
-insert into public.item_shots (item_id, storage_path, sort_order) values
-  ('11111111-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001/11111111-0000-0000-0000-000000000001/s1.jpg', 0);
+-- 경로는 {user_id}/{item_id}/{shot_id}.jpg (M5 item_shots_guard)
+insert into public.item_shots (id, item_id, storage_path, sort_order) values
+  ('55555555-0000-0000-0000-0000000000a1', '11111111-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001/11111111-0000-0000-0000-000000000001/55555555-0000-0000-0000-0000000000a1.jpg', 0);
 insert into public.reminders (item_id, user_id, type, target_date, lead_days, next_fire_at) values
   ('11111111-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'date', current_date + 10, 1, now() + interval '9 days');
 insert into public.reminder_deliveries (reminder_id, user_id, item_id, fire_at)

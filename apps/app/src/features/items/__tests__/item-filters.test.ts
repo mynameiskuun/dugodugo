@@ -29,6 +29,7 @@ function item(id: string, over: Partial<Item>): Item {
     status: 'ready',
     created_at: '2026-11-01T00:00:00.000Z',
     og_image_url: null,
+    og_title_suggestion: null,
     ...over,
   };
 }

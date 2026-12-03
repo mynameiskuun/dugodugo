@@ -1,4 +1,5 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -9,18 +10,40 @@ import { DeleteItemButton } from '@/features/items/components/delete-item-button
 import { useMyProfile } from '@/features/auth/profile-api';
 import { formatDate } from '@/features/items/format-date';
 import { doneLabel } from '@/features/items/item-rules';
-import { deleteItem, toggleItemDone, useCategories, useItem } from '@/features/items/items-api';
+import { deleteItem, toggleItemDone, updateItem, useCategories, useItem } from '@/features/items/items-api';
 import { platformLabel } from '@/features/items/platform-label';
+import { markItemViewed, useMarkViewedOnOpen } from '@/features/items/resurface';
+import { Thumbnail } from '@/features/preview/components/thumbnail';
+import { LinkConnect } from '@/features/clipboard/components/link-connect';
+import { parseShareNote, SHARE_NOTE_TEXT } from '@/features/share/share-images';
+import { AddToNote } from '@/features/notes/components/add-to-note';
+import { PushPrimer } from '@/features/onboarding/components/push-primer';
+import { refreshNote, useMyNotes } from '@/features/notes/notes-api';
+import { ReminderSection } from '@/features/reminders/components/reminder-section';
+import { addFromItem, NoteActionError } from '@/features/notes/notes-request';
+import { ItemShots } from '@/features/shots/components/item-shots';
+import { firstShots, useShots, useShotUris } from '@/features/shots/shots-api';
 import { useTheme } from '@/hooks/use-theme';
+import { useOfflineQueue } from '@/lib/offline-queue/sync';
+import { supabase } from '@/lib/supabase/client';
 
-/** S-DETAIL: 상세, RECORD-01 완료 토글, ITEM-07 삭제(확인 시트), ITEM-08 원본 열기(웹: 새 탭) */
+/** S-DETAIL: 상세(알림 탭 → 여기, REM-05), S-REM 알림 설정, RESURF-02 본 시각 기록, RECORD-01 완료 토글, ITEM-07 삭제(확인 시트), ITEM-08 원본 열기(웹: 새 탭) */
 export default function ItemDetailScreen() {
   const theme = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, note: noteParam } = useLocalSearchParams<{ id: string; note?: string }>();
+  const note = parseShareNote(noteParam);
   const userId = useSession((s) => s.session?.user.id);
   const { item, isLoading } = useItem(userId, id);
+  const first = firstShots(useShots(userId)).find((s) => s.item_id === id);
+  const firstShotUri = useShotUris(first ? [first] : [])[first?.id ?? ''];
   const { data: categories = [] } = useCategories(userId);
   const timeZone = useMyProfile(userId).data?.timezone;
+  // RESURF-02: 상세를 열면 본 시각 기록 → "다시 볼 때가 됐어요"에서 빠진다 (항목마다 화면을 열 때 한 번)
+  const qc = useQueryClient();
+  useMarkViewedOnOpen(userId, id, !!item, (uid, itemId) => markItemViewed(supabase, qc, uid, itemId, new Date()));
+  // NOTE-05 (2) 공유 노트에 담기 — 서버에 올라간 아이템만 원본으로 담을 수 있다(RLS가 원본 소유를 확인)
+  const notes = useMyNotes(userId);
+  const uploading = useOfflineQueue((s) => s.ops.some((o) => o.id === id && o.kind === 'create'));
 
   if (!item || !userId) {
     return (
@@ -43,6 +66,13 @@ export default function ItemDetailScreen() {
   return (
     <ThemedView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
+        <Thumbnail item={item} variant="detail" firstShotUri={firstShotUri} />
+        {/* 공유로 기존 항목에 이미지를 붙인 결과 (PRD 12장 "10장까지 저장돼요") */}
+        {note ? (
+          <ThemedText type="small" accessibilityRole="alert">
+            {SHARE_NOTE_TEXT[note]}
+          </ThemedText>
+        ) : null}
         {item.status === 'pending' ? (
           <View style={styles.pendingBox}>
             <ThemedText type="smallBold" style={styles.badgeText}>
@@ -72,6 +102,31 @@ export default function ItemDetailScreen() {
             </ThemedText>
           </Pressable>
         ) : null}
+
+        {/* CLIP-04 링크 없는(스크린샷) 아이템에 원본 링크 연결 */}
+        {!source ? <LinkConnect onConnect={(patch) => updateItem(userId, item.id, patch)} /> : null}
+
+        {/* SHOT-01 상세에서도 추가·삭제 */}
+        <ItemShots userId={userId} itemId={item.id} />
+
+        <AddToNote
+          hasTitle={!!item.title}
+          notes={notes.data}
+          loading={notes.isLoading}
+          onPick={async (noteId) => {
+            if (uploading) return 'not_uploaded';
+            try {
+              await addFromItem(supabase, userId, noteId, { id: item.id, title: item.title!, url: item.url, platform: item.platform, category_name: categoryName });
+              void refreshNote(qc, noteId, userId);
+              return null;
+            } catch (e) {
+              return e instanceof NoteActionError ? e.reason : 'failed';
+            }
+          }}
+        />
+
+        {/* S-REM 알림 설정 (REM-01·02·07·09) */}
+        <ReminderSection userId={userId} itemId={item.id} timeZone={timeZone} uploading={uploading} />
 
         {item.memo ? (
           <View style={[styles.row, { backgroundColor: theme.backgroundElement }]}>
@@ -108,7 +163,8 @@ export default function ItemDetailScreen() {
           <DeleteItemButton onDelete={remove} style={[styles.action, { backgroundColor: theme.backgroundElement }]} />
         </View>
       </ScrollView>
-
+      {/* SET-04 첫 저장 직후 알림 설명 (한 번만) */}
+      <PushPrimer userId={userId} />
     </ThemedView>
   );
 }

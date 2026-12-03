@@ -4,9 +4,11 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm --filter @moa/app build:web",
   "outputDirectory": "apps/app/dist",
+  "ignoreCommand": "bash scripts/vercel-ignore-build.sh",
   "cleanUrls": true,
   "rewrites": [
     { "source": "/items/:id/edit", "destination": "/items/[id]/edit" },
+    { "source": "/items/:id/input", "destination": "/items/[id]/input" },
     { "source": "/items/:id", "destination": "/items/[id]" }
   ],
   "headers": [
@@ -29,6 +31,10 @@
     {
       "source": "/sw-precache.json",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    },
+    {
+      "source": "/ocr/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }]
     },
     {
       "source": "/_expo/static/(.*)",

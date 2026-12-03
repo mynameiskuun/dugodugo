@@ -337,8 +337,11 @@ skip_nonce_check = false
 email_optional = false
 
 # AUTH-01 (웹 MVP): 카카오·Google. 키는 supabase/.env 에 둔다 (supabase/.env.example 참고, 커밋 금지)
+# 기본 카카오 공급자는 끈다: scope에 account_email을 항상 넣어 비즈 앱이 아니면 KOE205로 거부된다.
+# 카카오 로그인은 custom OIDC 공급자(custom:kakao, scope = openid profile_nickname profile_image)를 쓴다 —
+# 등록: pnpm kakao:oidc (apps/app/scripts/setup-kakao-oidc.mjs, docs/deploy-staging.md 2장)
 [auth.external.kakao]
-enabled = true
+enabled = false
 client_id = "env(SUPABASE_AUTH_EXTERNAL_KAKAO_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_KAKAO_SECRET)"
 redirect_uri = ""
@@ -406,6 +409,19 @@ deno_version = 2
 
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
+
+# PREVIEW-01 개방형 og 메타데이터 조회. 로그인한 사용자 JWT가 있어야 호출된다 (남이 서버를 프록시처럼 쓰지 못하게)
+[functions.fetch_open_metadata]
+verify_jwt = true
+
+# AUTH-04 계정 삭제. 로그인한 사용자 JWT가 있어야 호출된다 (함수 안에서 Auth 서버로 사용자를 다시 확인하고 그 사람 계정만 지운다)
+[functions.delete_account]
+verify_jwt = true
+
+# REM-03·NOTE-10 알림 발송. pg_cron → pg_net이 부르는 서버 간 호출이라 사용자 JWT가 없다 —
+# 대신 함수 안에서 Vault 비밀값(x-dispatch-secret)을 확인한다 (DISPATCH_SECRET)
+[functions.dispatch_notifications]
+verify_jwt = false
 
 [analytics]
 enabled = true

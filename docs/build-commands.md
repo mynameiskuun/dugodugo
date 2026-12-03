@@ -16,6 +16,7 @@ pnpm env:lan         # 같은 Wi-Fi 휴대폰용: Supabase URL을 PC의 사설�
 pnpm db:reset        # DB 초기화 + 마이그레이션 + supabase/seed.sql(테스트 계정)
 pnpm db:test         # pgTAP
 pnpm test:integration  # 실제 로컬 API·RLS로 대기열 전송 검증 (Jest)
+pnpm test:perf         # 성능 측정 (SEARCH-04 검색 5,000개 300ms) — 통합 테스트와 따로
 pnpm db:stop
 ```
 
@@ -123,29 +124,41 @@ eas submit -p android --profile production --latest   # internal 트랙, draft
 
 ### 5-1. 초기 세팅 (한 번만)
 ```bash
-xcode-select --install                      # Xcode는 App Store에서 설치
+xcode-select --install                      # Xcode는 App Store에서 설치 (SDK 58이 요구하는 버전은 Expo 문서 확인)
 sudo xcodebuild -license accept
 brew install node@24 cocoapods watchman     # .nvmrc = 24
-corepack enable
-npm i -g eas-cli
-git clone <repo> moa && cd moa
-pnpm install
+corepack enable                             # package.json packageManager의 pnpm 버전 사용
+npm i -g eas-cli                            # EAS 빌드할 때만
+git clone https://github.com/mynameiskuun/moa.git moa && cd moa
+git switch dev                              # 기본 브랜치(main)는 오래됨. 아직 merge 안 된 작업은 해당 feat/… 브랜치로
+pnpm install                                # 루트 devDependency로 Supabase CLI도 설치됨
 ```
+- **로컬 Supabase**: Docker Desktop for Mac을 켠 뒤 `cp supabase/.env.example supabase/.env`(OAuth 키는 더미 가능) → `pnpm db:start`. `apps/app/.env.local`이 생성된다. Windows의 docker PATH 설정(handover 4장)은 Mac에서는 필요 없다.
+- 먼저 웹으로 확인: `pnpm dev` → Safari·Chrome에서 `http://localhost:8081`. 개발용 로그인 버튼(`dev1@moa.test`)이 보이면 Supabase 연결 정상.
 
 ### 5-2. 시뮬레이터 (Apple Developer 가입 불필요)
 ```bash
 cd apps/app
-npx expo run:ios
+npx expo run:ios                            # prebuild(ios/ 생성) + pod install + Debug 빌드 + 설치 + Metro 실행
 npx expo run:ios --device "iPhone 16"       # 기종 지정
 npx expo run:ios --configuration Release    # Release 빌드로 확인
-pnpm start                                  # 이후 JS 서버만 재시작
+pnpm start                                  # 이후 JS 서버만 재시작 (.env.local 바꾸면 pnpm start -c)
 ```
+- 시뮬레이터는 Mac의 `127.0.0.1`을 그대로 쓰므로 `.env.local`(로컬 Supabase)을 바꾸지 않아도 된다. 로그인 화면의 개발용 로그인 버튼이 네이티브에서도 보인다(`__DEV__` + 로컬 주소).
+- **공유 흐름 확인(iOS 공유 시트 연결 전)**: 딥링크로 `/share`를 직접 연다. expo-router가 `moa://` 경로를 라우트로 연결한다.
+  ```bash
+  xcrun simctl openurl booted "moa://share?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"
+  ```
+- 현재 네이티브에서 **동작하지 않는 것(의도된 빈 구현)**: OS 공유 시트에 "모아" 노출(Share Extension 미구현), 앱 아이콘 배지(`lib/app-badge.ts`), [붙여넣기] 버튼(`lib/clipboard.ts`, 버튼 숨김). 카카오·Google 로그인은 `moa://auth/callback`으로 돌아오는 구조지만 실기기 미검증.
+- `ios/`는 gitignore 대상(CNG)이라 커밋하지 않는다.
 
 ### 5-3. 실물 iPhone — 무료 Apple ID (7일 만료)
 ```bash
 cd apps/app
 npx expo run:ios --device                   # USB 연결 + 기기 개발자 모드 ON
 ```
+- iPhone은 Mac의 `127.0.0.1`에 닿지 않는다 → `pnpm env:lan`(Supabase URL을 Mac의 사설망 IP로) 후 `pnpm start -c`. macOS 방화벽이 켜져 있으면 Docker·Node의 들어오는 연결 허용. 끝나면 `pnpm env:local`.
+- `http://<IP>` 접속이 iOS ATS(평문 HTTP 차단)에 막히는지는 아직 확인 안 함 — 막히면 시뮬레이터로 확인하거나 스테이징(HTTPS) Supabase를 쓴다.
 
 ### 5-4. EAS 빌드 (Apple Developer 유료 가입 필요)
 ```bash

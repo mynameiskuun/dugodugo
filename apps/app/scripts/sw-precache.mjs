@@ -18,7 +18,9 @@ function walk(dir) {
 const SKIP = new Set(['sw.js', 'sw-precache.json']);
 const files = walk(dist)
   .map((p) => relative(dist, p).split(sep).join('/'))
-  .filter((f) => !SKIP.has(f) && !f.endsWith('.map'))
+  // ocr/: OCR 엔진·모델(약 16MB)은 설치 때 미리 받지 않는다 — 첫 OCR 때 받고 Tesseract가 IndexedDB에 캐시 (W-3)
+  // fonts/: 글꼴 조각 92개(3MB)는 화면에 필요한 것만 받고 sw.js가 그때 캐시
+  .filter((f) => !SKIP.has(f) && !f.endsWith('.map') && !f.startsWith('ocr/') && !f.startsWith('fonts/'))
   .sort();
 
 /** 파일 경로 → 브라우저가 요청할 URL과 캐시 키 */
