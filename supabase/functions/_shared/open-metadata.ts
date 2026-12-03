@@ -52,7 +52,7 @@ export type FetchOptions = {
   onError?: (stage: 'fetch' | 'read', error: unknown) => void;
 };
 
-export const USER_AGENT = 'Mozilla/5.0 (compatible; MoaLinkPreview/1.0)';
+export const USER_AGENT = 'Mozilla/5.0 (compatible; DugodugoLinkPreview/1.0)';
 const TITLE_MAX = 300;
 const URL_MAX = 2048;
 

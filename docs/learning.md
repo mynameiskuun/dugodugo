@@ -397,6 +397,7 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 
 - **이름은 두 종류**: 사용자에게 보이는 이름(화면 문구, PWA `manifest.webmanifest`의 `name`·`short_name` = 홈 화면 아이콘 아래 글자, 알림 제목)과 코드·데이터가 붙잡고 있는 식별자(기기 저장 키 `moa.theme`, 서비스 워커 캐시 이름, DB Vault 이름). Spring으로 치면 `spring.application.name`·화면 타이틀은 바꿔도, 패키지명·DB 테이블명·Redis 키 접두어는 데이터 이전 없이 바꾸지 않는 것과 같다.
 - **바꾸면 깨지는 것**: 기기 저장 키를 바꾸면 이미 저장된 값을 못 읽는다(화면 모드 초기화, 오프라인 대기열 유실). 서비스 워커 캐시 이름을 바꾸면 앱 셸을 다시 받는다. 그래서 `apps/app/src/lib/theme-pref.ts`의 `moa.theme` 같은 키는 그대로 둔다.
+- **밖으로 나가는 이름도 보이는 이름**: Edge Function이 개방형 사이트에서 미리보기를 가져올 때 보내는 User-Agent(`supabase/functions/_shared/open-metadata.ts` `USER_AGENT`)는 상대 사이트 접속 로그에 남는 우리 서비스의 이름표다. RULE-01(크롤러 위장 금지) 때문에 브라우저·다른 봇인 척하지 않고 자기 이름을 밝힌다 — 서비스명이 바뀌면 함께 바꾼다. Spring의 `RestTemplate`에 넣는 고정 `User-Agent` 헤더와 같다.
 - **PWA 이름 반영 시점**: 이미 홈 화면에 설치한 PWA의 이름은 브라우저가 manifest를 다시 확인할 때(Android Chrome은 보통 하루 안) 바뀐다. 바로 보려면 지우고 다시 설치.
 
 ---
