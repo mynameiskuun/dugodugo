@@ -1,5 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, useRootNavigationState } from 'expo-router';
+import {
+  DarkTheme,
+  DefaultTheme,
+  router,
+  Stack,
+  ThemeProvider,
+  useGlobalSearchParams,
+  usePathname,
+  useRootNavigationState,
+} from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
@@ -9,7 +18,14 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { signOut, startSessionListener } from '@/features/auth/session';
 import { useAuthRoute } from '@/features/auth/use-auth-route';
-import { authTransitionTarget, type AuthRoute, type AuthTarget, type SettledRoute } from '@/features/auth/auth-route';
+import {
+  authTransitionTarget,
+  initialRouteTarget,
+  type AuthRoute,
+  type AuthTarget,
+  type SettledRoute,
+} from '@/features/auth/auth-route';
+import { hasShareParams, type ShareParams } from '@/features/share/share-intake';
 import { pendingCount } from '@/features/items/item-filters';
 import { useItems, useItemSync } from '@/features/items/items-api';
 import { badgeValue } from '@/features/items/pending-badge';
@@ -107,16 +123,21 @@ function AuthGatedStack() {
 /**
  * 로그인 상태가 바뀌면(로그인·프로필 완료·로그아웃) 정해진 화면으로 옮긴다 — Stack.Protected의 자동 선택에 맡기지 않는다.
  * 'loading'은 건너뛰고 마지막으로 확정된 상태와 비교한다(로그인 → 프로필 조회 중 → 프로필 입력).
+ * 페이지를 처음 열어 처음 확정될 때(웹 OAuth 복귀 포함)는 지금 주소가 그 상태에서 열 수 있는 곳인지 본다(initialRouteTarget).
  */
 function useAuthTransitionRedirect(route: AuthRoute) {
   const settled = useRef<SettledRoute | null>(null);
   const [target, setTarget] = useState<AuthTarget | null>(null);
+  const pathname = usePathname();
+  const hasShare = hasShareParams(useGlobalSearchParams<ShareParams>());
   useEffect(() => {
-    if (route === 'loading') return;
-    const t = authTransitionTarget(settled.current, route);
+    // 주소만 바뀐 경우는 볼 일이 없다 — 상태가 확정·변경된 순간만
+    if (route === 'loading' || route === settled.current) return;
+    const prev = settled.current;
+    const t = prev === null ? initialRouteTarget(route, { pathname, hasShare }) : authTransitionTarget(prev, route);
     settled.current = route;
     if (t) setTarget(t);
-  }, [route]);
+  }, [route, pathname, hasShare]);
   // 'loading' 동안은 Stack 대신 로딩 표시를 그리므로 상태가 바뀌면 Stack이 새로 붙는다.
   // 라우터가 준비된 뒤, Stack.Protected의 자체 이동보다 나중에(다음 틱) 옮겨야 덮이지 않는다
   const navReady = !!useRootNavigationState()?.key;

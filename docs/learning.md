@@ -307,13 +307,16 @@ S-INPUT [나중에] → inputExit: 게이트면 이번 세션 해제(메모리),
 _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확정 상태 → 새 상태"로 목적지 결정
   login → onboarding : /onboarding/profile      features/auth/auth-route.ts authTransitionTarget
   login|onboarding → app : /
-  * → login : /login            처음 열기(직전 없음) : 주소 그대로
+  * → login : /login
+  처음 열기(직전 없음, 웹 OAuth 복귀 포함) : initialRouteTarget — 주소가 그 상태에서 열 수 있으면 그대로,
+    아니면 그 상태의 첫 화면(/, /login, /onboarding/profile). 내용 있는 /share·/invite/…·/privacy·/terms는 유지
   → 라우터 준비(useRootNavigationState().key) 후 setTimeout 0으로 router.replace
 ```
 
 - **선언형 가드(Stack.Protected)의 함정**: "로그인 안 됐으면 이 화면들을 숨긴다"만 선언하면, 숨겨지는 순간 어디로 갈지는 라우터가 정한다. Spring Security의 `AuthenticationSuccessHandler`처럼 **로그인 성공 뒤 목적지는 명시적으로** 정하는 것이 안전하다(우리는 신규 가입자가 `/share`로 가는 결함을 겪었다).
 - **중간 상태를 상태로 치지 않기**: 로그인 → (프로필 조회 중) → 프로필 입력처럼 사이에 로딩이 끼면 "직전 상태"가 로딩이 된다. 마지막으로 확정된 상태를 `useRef`에 들고 비교한다.
 - **화면을 갈아 끼울 때의 타이밍**: 로딩 표시와 Stack을 번갈아 그리면 Stack이 새로 붙고, 그 직후 이동 명령은 라우터 준비 전이거나 라우터 자체 이동에 덮일 수 있다 → 준비 신호를 기다렸다가 다음 틱에 이동.
+- **웹 OAuth 로그인은 항상 새 페이지 로드**: 카카오·Google을 거쳐 `redirectTo`(`window.location.origin`, `features/auth/oauth.web.ts`)로 돌아오면 앱이 처음부터 다시 뜬다. 그래서 "로그인 상태가 바뀐 순간" 이동 규칙(`authTransitionTarget`)은 타지 않고 "처음 열기"가 된다. 로컬 테스트 계정 로그인은 페이지를 새로 불러오지 않아 이 차이가 가려졌다. 신규 가입자가 `/`로 돌아오면 `/`(보관함)는 가드에 막혀 있고, 라우터가 열 수 있는 화면 중 내용 없는 `/share`를 골라 거기에 갇혔다(2026-12-03, `features/auth/auth-route.ts` `initialRouteTarget`로 수정). Spring으로 치면 세션 없는 요청이 보호 URL에 오면 `AuthenticationEntryPoint`가 로그인 페이지로 보내듯, **처음 진입한 주소도 상태별 허용 목록으로 검사**한다.
 - **웹의 "콜드 스타트"**: 네이티브 앱은 종료 후 다시 열 때가 콜드 스타트지만 웹은 새로고침·새 탭·로그인 리다이렉트가 모두 콜드 스타트다. "앱을 열 때마다 하는 일"(ITEM-03 게이트)은 웹에서 훨씬 자주 일어나 방해가 될 수 있다.
 - **배포와 같은 조건으로 재현하기**: 개발 서버(Metro)와 정적 빌드(SSG)는 동작이 다를 수 있다. `build:web` 결과를 Vercel과 같은 규칙(cleanUrls·rewrite)으로 띄우고, 로그인 세션은 저장소에 넣거나 탭 간 동기화 신호(BroadcastChannel)로 흉내 내 재현했다.
 
@@ -391,7 +394,7 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - **프로젝트 2개 = 각자 자기 Production만** (2026-12-03 수정): 한 저장소에 Vercel 프로젝트 둘(dugodugo-dev·dugodugo-prod)을 붙이면 push 한 번에 **두 프로젝트가 모두** 빌드를 시도한다. 그래서 배포 스위치를 브랜치 이름 목록이 아니라 "이 배포가 이 프로젝트의 Production인가"(`VERCEL_ENV`)로 정하고, 어느 브랜치가 Production인지는 프로젝트마다 Branch Tracking(Settings → Environments → Production)에서 정한다. Spring으로 치면 같은 jar를 두 서버에 배포하되 각 서버의 `spring.profiles.active`가 자기 프로필만 켜는 것.
 - **안전장치는 "값이 없으면 실패"**: 운영 값을 넣기 전에 main을 켜 둬도, 빌드 첫 단계(`apps/app/scripts/check-web-env.mjs`)가 Supabase 주소·키가 없으면 빌드를 멈춘다 — 잘못된 배포 대신 실패한 빌드가 남는다.
 - **GitHub Environment 승인**: `.github/workflows/ci.yml`의 `prod-db` job에 `environment: production`을 걸면, 그 Environment의 secrets를 쓰고 **Required reviewers가 승인해야** job이 시작된다. 운영 DB 마이그레이션 앞에 사람 확인 한 번 — Jenkins 파이프라인의 `input` 단계와 같다.
-- **로그인 없이 여는 화면**: Expo Router의 `Stack.Protected` 밖에 둔 화면(`share`, `invite/[token]`, `privacy`, `terms` — `src/app/_layout.tsx`)은 로그인 상태와 상관없이 열린다. Spring Security의 `permitAll()` 경로와 같다. 로그인 상태가 바뀔 때만 화면을 옮기므로(`authTransitionTarget`, 첫 확정은 이동 없음) 주소로 바로 들어와도 그대로 보인다.
+- **로그인 없이 여는 화면**: Expo Router의 `Stack.Protected` 밖에 둔 화면(`share`, `invite/[token]`, `privacy`, `terms` — `src/app/_layout.tsx`)은 로그인 상태와 상관없이 열린다. Spring Security의 `permitAll()` 경로와 같다. 처음 열 때는 이 화면들을 허용 목록으로 보고 그대로 두므로(`initialRouteTarget`, 단 내용 없는 `/share`는 제외) 주소로 바로 들어와도 그대로 보인다.
 - **약관 본문은 데이터로**: 문단 배열(`features/legal/legal-docs.ts`)을 공용 화면(`legal-doc-view.tsx`)이 그린다. 운영자·연락처 같은 값은 상수 한 곳에서 바꾼다.
 
 ### 서비스명 변경 (보이는 이름 vs 내부 식별자)
