@@ -63,10 +63,13 @@ export function useCategoryActions(userId: string | undefined, categories: reado
     onAdd: (name: string) => run(() => api.add(userId!, name)),
     onRename: (id: string, name: string) => run(() => api.rename(id, name)),
     onDelete: (id: string) => void run(() => api.remove(id), true),
+    /** 화면 낭독기의 "위로/아래로 이동" — 한 칸 */
     onMove: (id: string, dir: -1 | 1) => {
       const ids = moveCategory(categories, id, dir);
       if (ids) void run(() => api.reorder(ids));
     },
+    /** 드래그로 놓은 순서 전체. 끝나면(목록을 다시 읽은 뒤) 성공 여부 */
+    onReorder: (ids: readonly string[]) => run(() => api.reorder(ids)),
   };
 }
 

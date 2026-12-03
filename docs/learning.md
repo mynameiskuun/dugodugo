@@ -400,6 +400,13 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - **밖으로 나가는 이름도 보이는 이름**: Edge Function이 개방형 사이트에서 미리보기를 가져올 때 보내는 User-Agent(`supabase/functions/_shared/open-metadata.ts` `USER_AGENT`)는 상대 사이트 접속 로그에 남는 우리 서비스의 이름표다. RULE-01(크롤러 위장 금지) 때문에 브라우저·다른 봇인 척하지 않고 자기 이름을 밝힌다 — 서비스명이 바뀌면 함께 바꾼다. Spring의 `RestTemplate`에 넣는 고정 `User-Agent` 헤더와 같다.
 - **PWA 이름 반영 시점**: 이미 홈 화면에 설치한 PWA의 이름은 브라우저가 manifest를 다시 확인할 때(Android Chrome은 보통 하루 안) 바뀐다. 바로 보려면 지우고 다시 설치.
 
+### 카테고리 끌어 놓기 (PanResponder · Animated)
+
+- **제스처 = 응답자(responder) 시스템**: React Native는 터치(웹은 마우스도)를 "누가 이 손가락을 맡을지" 협상한다. `PanResponder.create`의 `onStartShouldSetPanResponder`가 true면 이 손잡이가 맡고, `onPanResponderMove`로 움직인 거리(`g.dy`)를, `onPanResponderRelease`로 놓은 순간을 받는다. `onPanResponderTerminationRequest: () => false`는 끄는 중에 바깥 스크롤이 손가락을 뺏어 가지 못하게 한다. Spring에 비유하면 이벤트 리스너 체인에서 한 리스너가 이벤트를 "소비"하는 것.
+- **움직임은 React 상태가 아니라 Animated 값으로**: 손가락을 따라가는 세로 위치(`dy`)를 상태로 두면 매 픽셀마다 화면 전체를 다시 그린다. `Animated.Value`는 그 값만 바꿔 위치를 옮긴다. 상태(`setState`)는 "가리키는 자리가 바뀔 때"만 — 다른 칸들이 비켜 줄 때.
+- **이벤트에서 읽을 최신 값**: PanResponder는 칸마다 한 번 만들어 두므로, 콜백 안에서 쓸 최신 개수·칸 높이는 한 객체에 담아 effect에서 갱신한다(`category-manager.tsx` `useDragReorder`). 그리는 중에 ref를 읽고 쓰면 React Compiler 린트(`react-hooks/refs`)가 막는다.
+- **낙관적 표시**: 놓은 순서를 저장 응답 전부터 보여 준다(`pendingIds`). 실패하면 서버가 준 순서로 되돌린다 — React Query의 낙관적 갱신과 같은 생각을 화면 상태로 한 것.
+
 ---
 
 ## 10. 추후 학습 필요
