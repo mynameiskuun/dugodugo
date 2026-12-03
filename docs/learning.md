@@ -399,6 +399,13 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - **바꾸면 깨지는 것**: 기기 저장 키를 바꾸면 이미 저장된 값을 못 읽는다(화면 모드 초기화, 오프라인 대기열 유실). 서비스 워커 캐시 이름을 바꾸면 앱 셸을 다시 받는다. 그래서 `apps/app/src/lib/theme-pref.ts`의 `moa.theme` 같은 키는 그대로 둔다.
 - **PWA 이름 반영 시점**: 이미 홈 화면에 설치한 PWA의 이름은 브라우저가 manifest를 다시 확인할 때(Android Chrome은 보통 하루 안) 바뀐다. 바로 보려면 지우고 다시 설치.
 
+### 카테고리 끌어 놓기 (PanResponder · Animated)
+
+- **제스처 = 응답자(responder) 시스템**: React Native는 터치(웹은 마우스도)를 "누가 이 손가락을 맡을지" 협상한다. `PanResponder.create`의 `onStartShouldSetPanResponder`가 true면 이 손잡이가 맡고, `onPanResponderMove`로 움직인 거리(`g.dy`)를, `onPanResponderRelease`로 놓은 순간을 받는다. `onPanResponderTerminationRequest: () => false`는 끄는 중에 바깥 스크롤이 손가락을 뺏어 가지 못하게 한다. Spring에 비유하면 이벤트 리스너 체인에서 한 리스너가 이벤트를 "소비"하는 것.
+- **움직임은 React 상태가 아니라 Animated 값으로**: 손가락을 따라가는 세로 위치(`dy`)를 상태로 두면 매 픽셀마다 화면 전체를 다시 그린다. `Animated.Value`는 그 값만 바꿔 위치를 옮긴다. 상태(`setState`)는 "가리키는 자리가 바뀔 때"만 — 다른 칸들이 비켜 줄 때.
+- **이벤트에서 읽을 최신 값**: PanResponder는 칸마다 한 번 만들어 두므로, 콜백 안에서 쓸 최신 개수·칸 높이는 한 객체에 담아 effect에서 갱신한다(`category-manager.tsx` `useDragReorder`). 그리는 중에 ref를 읽고 쓰면 React Compiler 린트(`react-hooks/refs`)가 막는다.
+- **낙관적 표시**: 놓은 순서를 저장 응답 전부터 보여 준다(`pendingIds`). 실패하면 서버가 준 순서로 되돌린다 — React Query의 낙관적 갱신과 같은 생각을 화면 상태로 한 것.
+
 ---
 
 ## 10. 추후 학습 필요
