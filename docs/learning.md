@@ -411,6 +411,15 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - **이벤트에서 읽을 최신 값**: PanResponder는 칸마다 한 번 만들어 두므로, 콜백 안에서 쓸 최신 개수·칸 높이는 한 객체에 담아 effect에서 갱신한다(`category-manager.tsx` `useDragReorder`). 그리는 중에 ref를 읽고 쓰면 React Compiler 린트(`react-hooks/refs`)가 막는다.
 - **낙관적 표시**: 놓은 순서를 저장 응답 전부터 보여 준다(`pendingIds`). 실패하면 서버가 준 순서로 되돌린다 — React Query의 낙관적 갱신과 같은 생각을 화면 상태로 한 것.
 
+### 공유 노트 스크린샷 (버킷 간 복사 · Storage 정책 헬퍼 · 트리거 순서)
+
+- **Storage 권한도 RLS**: Supabase Storage 파일은 `storage.objects` 표의 행이라, 버킷별 접근은 그 표의 정책으로 정한다. 노트 버킷은 경로 첫 폴더(노트 id)로 멤버인지, 둘째 폴더(항목 id)로 담은 사람인지 본다 — `supabase/migrations/20261209000000_note_item_shots.sql` `note_shot_path_allowed`. Spring Security의 `@PreAuthorize("@noteSecurity.canUpload(#path)")`처럼 판단을 함수 하나로 모은 것.
+- **정책 안에서 캐스트 조심**: `(storage.foldername(name))[1]::uuid`를 정책에 바로 쓰면 uuid가 아닌 경로에서 캐스트 오류(500)가 난다. SQL의 `and`는 평가 순서를 보장하지 않아 앞 조건으로 막을 수 없다 → plpgsql 함수에서 정규식으로 먼저 거르고 캐스트.
+- **버킷 간 서버 복사**: `storage.from('shots').copy(from, to, { destinationBucket: 'note-shots' })` — 파일이 기기를 거치지 않는다. 원본 읽기 권한과 대상 쓰기 권한(두 정책)을 모두 통과해야 한다 (`features/notes/note-shots.ts`).
+- **BEFORE 트리거가 RLS보다 먼저**: insert 때 BEFORE 트리거(경로·장수 검사)가 먼저 돌고, RLS `with check`는 그 뒤. 그래서 권한 없는 요청도 경로가 틀리면 23514(검사 위반)로 먼저 거부된다 — 테스트에서 "권한 거부"를 보려면 경로는 맞게 줘야 한다 (`supabase/tests/018_note_item_shots.test.sql`).
+- **행 잠금에는 UPDATE 권한이 필요**: `select … for update/for share`는 그 표의 UPDATE 권한이 있어야 한다. `note_items`는 수정 권한이 없어 잠글 수 없어서, 동시 추가 직렬화는 `pg_advisory_xact_lock`(키 기반 잠금)으로.
+- **부수 효과의 순서**: 파일 삭제 정책은 "멤버 누구나"인데, 노트 삭제는 "소유자만"이다. 파일을 먼저 지우고 노트 삭제가 거부되면 파일만 사라진다 → 권한 확인(`is_note_owner`)을 맨 앞에. Spring에서 트랜잭션 밖 부수 효과(파일·메일)를 권한 검사 뒤로 미루는 것과 같다 (`notes-request.ts` `deleteNote`).
+
 ---
 
 ## 10. 추후 학습 필요
@@ -428,7 +437,7 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - [ ] Supabase Edge Functions(Deno 런타임, 배포·시크릿) — M4 `fetch_open_metadata` 구현됨(5장). 남은 것: Deno 자체 도구(`deno test`·`deno check`), 함수 시크릿(`supabase secrets set`), 호출 횟수 제한(rate limit)
 - [ ] SSRF(서버 측 요청 위조)와 방어 — 사설 IP 차단, 리다이렉트 단계별 검사, DNS 리바인딩 한계 (`supabase/functions/_shared/open-metadata.ts`)
 - [ ] HTTP 리다이렉트(301·302·307·308)와 `fetch`의 `redirect: 'manual'`, 문자 인코딩(UTF-8·EUC-KR, `TextDecoder`)
-- [ ] Supabase Storage(비공개 버킷, 서명 URL, 정책) — M5-1 구현됨(9장 M5-1). 남은 것: 이미지 변환(Storage image transformation, 유료 플랜)·CDN 캐시와 서명 URL의 관계, 사용량·비용 모니터링
+- [ ] Supabase Storage(비공개 버킷, 서명 URL, 정책) — M5-1 구현됨(9장 M5-1), 노트 버킷·버킷 간 복사 구현됨. 남은 것: 고아 파일(행 없이 남은 파일) 정기 정리, 이미지 변환(Storage image transformation, 유료 플랜)·CDN 캐시와 서명 URL의 관계, 사용량·비용 모니터링
 - [ ] Web Worker + Tesseract.js(브라우저 OCR) — M5-1 구현됨. 남은 것: 정확도 개선(전처리: 흑백·대비), 모바일 메모리·속도 측정, Worker 메시지 직렬화 비용
 - [ ] IndexedDB(트랜잭션·버전 업그레이드·저장 한도와 브라우저의 데이터 삭제 정책) — 오프라인 대기열·스크린샷 보관·공유 이미지 보관함
 - [ ] Service Worker fetch 가로채기·Web Share Target Level 2(POST·files)·업데이트 시점(언제 새 sw.js가 제어하나) — `public/sw.js`
