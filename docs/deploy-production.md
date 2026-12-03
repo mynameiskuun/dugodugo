@@ -16,7 +16,7 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 배포 스위치 | `scripts/vercel-ignore-build.sh` `DEPLOY_BRANCHES="dev main"`. Production 환경변수가 없으면 `apps/app/scripts/check-web-env.mjs`가 빌드를 멈추므로, 아래 4장 전에는 main에 merge돼도 **배포되지 않는다**(Vercel에 실패한 빌드로 표시) |
+| 배포 스위치 | `scripts/vercel-ignore-build.sh` — **2026-12-03부터 "이 프로젝트의 Production 배포만 빌드"**(`VERCEL_ENV=production`). Vercel 프로젝트를 스테이징(dugodugo-dev, Production 브랜치 dev)·운영(dugodugo-prod, Production 브랜치 main)으로 나눴다(`deploy-staging.md` 0장). 운영 프로젝트에 Production 환경변수가 없으면 `apps/app/scripts/check-web-env.mjs`가 빌드를 멈추므로, 아래 4장 전에는 main에 merge돼도 **배포되지 않는다**(Vercel에 실패한 빌드로 표시) |
 | 운영 CI | `.github/workflows/ci.yml` `prod-db` job: main push → 앱·DB 테스트 통과 → GitHub Environment `production` → 운영에 마이그레이션(seed 제외)·Edge Function 배포. secrets가 없으면 건너뜀 |
 | 약관 화면 | `/privacy`, `/terms` — 로그인 없이 열림. 로그인 화면 아래·마이페이지 맨 아래에 링크. **본문의 `[운영자 이름]`·`[문의 이메일]`·`[시행일]`을 채워야 한다**(`apps/app/src/features/legal/legal-docs.ts` 맨 위 상수 3개) |
 
@@ -78,9 +78,10 @@
 | 단계 | 내용 |
 | --- | --- |
 | 요금제 | Hobby는 **비상업 용도만**. 수익화(광고·유료)를 할 거면 Pro |
-| 환경변수 | Settings → Environment Variables, 환경 **Production**만 선택: `EXPO_PUBLIC_SUPABASE_URL`(`https://<prod-ref>.supabase.co`), `EXPO_PUBLIC_SUPABASE_ANON_KEY`(운영 Publishable key), `EXPO_PUBLIC_VAPID_PUBLIC_KEY`(운영 공개키), `ENABLE_EXPERIMENTAL_COREPACK=1`. Preview(dev) 값과 섞이지 않게 환경을 확인 |
+| 프로젝트 | 같은 저장소로 **dugodugo-prod** 프로젝트(스테이징 dugodugo-dev와 별도). 빌드 설정은 같은 `vercel.json` |
+| 환경변수 | dugodugo-prod → Settings → Environment Variables, 환경 **Production**만 선택: `EXPO_PUBLIC_SUPABASE_URL`(`https://<prod-ref>.supabase.co`), `EXPO_PUBLIC_SUPABASE_ANON_KEY`(운영 Publishable key), `EXPO_PUBLIC_VAPID_PUBLIC_KEY`(운영 공개키), `ENABLE_EXPERIMENTAL_COREPACK=1`. 스테이징 값은 dugodugo-dev 프로젝트에만 |
 | 도메인 | Settings → Domains → 운영 도메인 추가 → 도메인 업체에서 Vercel이 알려 주는 DNS 레코드 설정. `www`와 맨 도메인 중 하나로 리디렉트 |
-| 브랜치 | Settings → Git → Production Branch = `main` (그대로) |
+| 브랜치 | Settings → **Environments → Production → Branch Tracking = `main`**. 다른 브랜치면 main이 Preview로 빌드돼 배포 스위치가 건너뛰고, Production 변수도 못 받는다. 확인: 배포 상세의 Environment가 `Production`, 빌드 로그 첫 줄 `Vercel: Production 배포('main' 브랜치) → 빌드` |
 | 보호 | Deployment Protection이 **Production에는 걸리지 않게**(기본값은 Preview만) |
 
 ## 5. GitHub

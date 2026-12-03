@@ -22,7 +22,7 @@ SNS 저장 게시물 통합 보관·공유 앱. **요구사항의 원본은 `doc
 ## 브랜치 규칙 (상세: `docs/deploy-staging.md` 0장)
 - 흐름: **`dev`에서 기능 브랜치(`feat/…`, `fix/…`, `chore/…`) 생성 → PR로 `dev` merge → 스테이징에서 확인 → `dev`→`main` PR로 최종 merge**.
 - 작업 시작 시 최신 `origin/dev`에서 분기한다. `dev`·`main`에 직접 커밋·push하지 않는다. PR 대상은 기본 `dev`.
-- 테스트용 설정값(Vercel Preview 환경변수, Supabase 스테이징 Site URL·Redirect URLs, GitHub secrets)은 모두 `dev` 기준. Vercel은 `dev`(스테이징)·`main`(운영)만 배포(`scripts/vercel-ignore-build.sh`), CI는 `dev` push 시 스테이징, `main` push 시 GitHub Environment `production` 승인 후 운영에 마이그레이션 적용. 운영 설정은 `docs/deploy-production.md`.
+- 테스트용 설정값(Vercel Preview 환경변수, Supabase 스테이징 Site URL·Redirect URLs, GitHub secrets)은 모두 `dev` 기준. Vercel은 프로젝트 2개(dugodugo-dev = `dev` 스테이징, dugodugo-prod = `main` 운영)가 각자 Production 브랜치만 배포(`scripts/vercel-ignore-build.sh`, 브랜치는 Vercel Branch Tracking에서), CI는 `dev` push 시 스테이징, `main` push 시 GitHub Environment `production` 승인 후 운영에 마이그레이션 적용. 운영 설정은 `docs/deploy-production.md`.
 
 ## 테스트 규칙 (상세: `docs/testing.md`)
 - 기대값은 PRD의 AC·표에서 가져온다. 구현을 보고 기대값을 만들지 않는다.
