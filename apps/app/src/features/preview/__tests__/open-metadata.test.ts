@@ -295,7 +295,7 @@ describe('SSRF 방지: 내부·사설 주소에는 요청하지 않는다', () =
     await fetchOpenMetadata('https://example.com/r', { fetch });
     expect(agents).toHaveLength(2);
     expect(new Set(agents).size).toBe(1);
-    expect(agents[0]).toMatch(/MoaLinkPreview/);
+    expect(agents[0]).toMatch(/DugodugoLinkPreview/);
     // RULE-01 "크롤러 위장 금지": 브라우저·다른 서비스 봇인 척하지 않는다
     expect(agents[0]).not.toMatch(/googlebot|facebookexternalhit|twitterbot|kakaotalk-scrap|Chrome\/|Safari\/|Firefox\//i);
   });
