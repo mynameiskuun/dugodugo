@@ -22,7 +22,7 @@
 
 ## 1. 먼저 정할 것
 
-1. **서비스명(handover B6)** — 카카오·Google 앱 이름, 동의 화면, PWA 이름(`apps/app/public/manifest.webmanifest`, `+html.tsx`)에 들어간다.
+1. **서비스명** — **두고두고(Dugodugo)로 확정**(2026-12-03, 앱·PWA 반영 완료 `web-mvp.md` 2-16). 카카오·Google 앱 이름과 동의 화면에 같은 이름을 쓴다. 도메인(`dugodugo.com`·`.app` 등)과 상표(KIPRIS 9·42류)는 계정 보유자가 확인.
 2. **운영 도메인** — 처음엔 `*.vercel.app`으로도 되지만, 나중에 바꾸면 2·3·5장의 주소를 모두 다시 넣어야 한다. 가능하면 먼저 사서 연결한다.
 3. **약관 자리표시 3개 채우기**(0장) → dev → main 배포. 카카오·Google 콘솔에 넣을 URL이 `<도메인>/privacy`, `<도메인>/terms`다.
 

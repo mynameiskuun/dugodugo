@@ -393,6 +393,12 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - **로그인 없이 여는 화면**: Expo Router의 `Stack.Protected` 밖에 둔 화면(`share`, `invite/[token]`, `privacy`, `terms` — `src/app/_layout.tsx`)은 로그인 상태와 상관없이 열린다. Spring Security의 `permitAll()` 경로와 같다. 로그인 상태가 바뀔 때만 화면을 옮기므로(`authTransitionTarget`, 첫 확정은 이동 없음) 주소로 바로 들어와도 그대로 보인다.
 - **약관 본문은 데이터로**: 문단 배열(`features/legal/legal-docs.ts`)을 공용 화면(`legal-doc-view.tsx`)이 그린다. 운영자·연락처 같은 값은 상수 한 곳에서 바꾼다.
 
+### 서비스명 변경 (보이는 이름 vs 내부 식별자)
+
+- **이름은 두 종류**: 사용자에게 보이는 이름(화면 문구, PWA `manifest.webmanifest`의 `name`·`short_name` = 홈 화면 아이콘 아래 글자, 알림 제목)과 코드·데이터가 붙잡고 있는 식별자(기기 저장 키 `moa.theme`, 서비스 워커 캐시 이름, DB Vault 이름). Spring으로 치면 `spring.application.name`·화면 타이틀은 바꿔도, 패키지명·DB 테이블명·Redis 키 접두어는 데이터 이전 없이 바꾸지 않는 것과 같다.
+- **바꾸면 깨지는 것**: 기기 저장 키를 바꾸면 이미 저장된 값을 못 읽는다(화면 모드 초기화, 오프라인 대기열 유실). 서비스 워커 캐시 이름을 바꾸면 앱 셸을 다시 받는다. 그래서 `apps/app/src/lib/theme-pref.ts`의 `moa.theme` 같은 키는 그대로 둔다.
+- **PWA 이름 반영 시점**: 이미 홈 화면에 설치한 PWA의 이름은 브라우저가 manifest를 다시 확인할 때(Android Chrome은 보통 하루 안) 바뀐다. 바로 보려면 지우고 다시 설치.
+
 ---
 
 ## 10. 추후 학습 필요

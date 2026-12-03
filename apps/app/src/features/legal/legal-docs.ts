@@ -9,7 +9,7 @@
 export const LEGAL_OPERATOR = '[운영자 이름]';
 export const LEGAL_CONTACT = '[문의 이메일]';
 export const LEGAL_EFFECTIVE_DATE = '[시행일]';
-export const SERVICE_NAME = '모아';
+export const SERVICE_NAME = '두고두고';
 
 export type LegalSection = { heading: string; body: string[] };
 export type LegalDoc = { title: string; intro: string; sections: LegalSection[] };

@@ -16,8 +16,8 @@ export default function Root({ children }: PropsWithChildren) {
           name="viewport"
           content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover"
         />
-        <meta name="description" content="여러 SNS에서 저장한 게시물을 한곳에 모으고, 같이 고르는 모아" />
-        <meta property="og:title" content="모아" />
+        <meta name="description" content="SNS에 저장한 게시물을 모아 두고, 언제든 다시 꺼내 보는 두고두고(Dugodugo)" />
+        <meta property="og:title" content="두고두고" />
         <meta property="og:description" content="흩어진 SNS 저장을 한곳에, 함께 갈 사람과 같이 골라요" />
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />

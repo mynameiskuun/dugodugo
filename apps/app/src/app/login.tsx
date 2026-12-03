@@ -34,8 +34,8 @@ export default function LoginScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.inner}>
         <View style={styles.header}>
-          <ThemedText type="subtitle">모아</ThemedText>
-          <ThemedText themeColor="textSecondary">여러 SNS에 저장한 게시물을 한곳에 모아요</ThemedText>
+          <ThemedText type="subtitle">두고두고</ThemedText>
+          <ThemedText themeColor="textSecondary">SNS에 저장한 게시물을 모아 두고, 언제든 다시 꺼내 봐요</ThemedText>
         </View>
 
         <View style={styles.buttons}>
