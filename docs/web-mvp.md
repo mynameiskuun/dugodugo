@@ -343,6 +343,21 @@ PRD 6장 화면 구성과 달라지는 결정. 서버 변경 없음.
 | 배포 순서 | 마이그레이션이 먼저(CI `dev` push) 적용되고 Vercel 새 번들이 뒤에 올라와도, 옛 번들이 `is_done`을 조회하는 짧은 틈이 있음 | 옛 번들은 목록 조회가 실패해 "목록을 불러오지 못했어요" → 새로고침(새 서비스 워커)으로 해결. 사용자가 적어 감수 |
 | 테스트 | pgTAP 007(완료 토글 5건 → 컬럼 없음 2건), 014(완료만 2건 → 없어진 인자 호출은 거부 1건, 시그니처 갱신). 단위: 필터·다시 보기·대기열·검색 필터에서 완료 관련 제거, `withoutRemovedColumns` 3건 추가. 통합(`item-remote.int`): 예전 모양 작업 전송 1건 | 공유 로컬 DB를 바꾸지 않으려고 pgTAP는 트랜잭션 안에서 마이그레이션 적용 후 실행·되돌림으로 확인. 통합 테스트는 로컬 DB에 마이그레이션 적용 후(`supabase migration up`) 실행 필요 |
 
+## 2-20. 공유 노트 스크린샷 · 카드 (2026-12-03, PRD 15장 이슈 4)
+
+| # | 결정 | 구현 |
+| --- | --- | --- |
+| 저장 방식 | 사용자 결정 "노트용으로 복사" — 보관함 원본과 분리된 노트 전용 비공개 버킷. 노트 멤버만 보기, 항목을 담은 본인만 올리기, 항목당 10장 | `supabase/migrations/20261209000000_note_item_shots.sql`: `note_item_shots` 표(+ 장수·경로 검사 트리거, RLS select/insert, `grant select, insert`), `note-shots` 버킷(JPEG·3MB), Storage 정책 헬퍼 `note_shot_path_allowed(name, p_adder)`(폴더가 uuid가 아니면 거부) |
+| 보관함에서 담기 | 올라간 장을 서버에서 복사 — 기기에서 다시 올리지 않음 | `features/notes/note-shots.ts` `copyItemShotsToNote`: `storage.from('shots').copy(from, to, { destinationBucket: 'note-shots' })` → 행 추가. 공유 시트로 받아 바로 담을 때는 스크린샷 업로드도 최대 10초 기다림(`waitShotsUploaded`), 못 올라간 장은 빠짐 |
+| 직접 추가 | [항목 추가]에 [+ 스크린샷] (웹 파일 선택, 최대 10장, 미리보기·빼기) | `add-item-form.tsx` → `addDirectItem(..., files)` → `uploadNoteShots`(SHOT-03과 같이 긴 변 1600px·JPEG 80%로 줄여 올림). 일부 실패하면 "스크린샷 N장을 붙이지 못했어요" |
+| 카드 | 노트 항목 = 썸네일(첫 스크린샷 → 플랫폼 블록) + 제목·카테고리·플랫폼·"스크린샷 N · 댓글 N" | `note-item-row.tsx`(보관함 카드의 `Thumbnail` 재사용, og 이미지 없음, 폐쇄형·모르는 플랫폼은 기기 미리보기 안 함). 서명 URL은 화면에서 한 번에(`useNoteShotUris`, 50분 캐시) |
+| 항목 화면 | 스크린샷 가로 줄, 누르면 크게 보기(2-18 보기 화면 재사용) | `app/notes/[id]/items/[itemId].tsx` |
+| 실시간 | 항목(INSERT)이 먼저 알려지고 스크린샷은 뒤에 붙음 → 다른 멤버 화면에 늦게 보일 수 있음 | 스크린샷 행 추가 시 `note_items_touch`로 항목 `updated_at` 갱신 → 기존 "항목 UPDATE" 구독으로 다시 읽음 |
+| 정리 | Storage 파일은 SQL로 못 지움 | 항목 빼기: 파일 먼저 지움(`removeNoteItemFiles`). 노트 삭제: **소유자 확인 후** 파일 → 노트(멤버 삭제 정책 때문에, 확인 없이 지우면 거부될 요청이 파일만 지우는 결함을 테스트에서 발견해 고침). 계정 삭제: `prepare_account_deletion`이 지울 경로(`note_shot_paths`)를 돌려주고 `delete_account`가 지움 |
+| 개인정보처리방침 | 노트 스크린샷 복사·공개 범위 문구 | `legal-docs.ts` 1·3·4·보호조치, 약관 4 |
+| 테스트 | pgTAP 018(21건: 비공개·권한·경로·10장 경계·연쇄 삭제·계정 삭제 경로), 008·017 갱신. 통합 `note-shots.int`(5건: 복사·원본 삭제 후 유지·직접 업로드 10장 경계·외부인 차단·빼기·노트 삭제). 단위: 스크린샷 대기 2건 | 로컬 DB에는 이 마이그레이션만 직접 적용(③ 컬럼 삭제는 미적용) |
+| 알려진 한계 | 계정 삭제 중 노트 파일 삭제가 실패하면 행은 이미 지워져 다시 불러도 경로가 없음(파일만 남음, 로그로 확인). 담은 뒤 스크린샷 추가·삭제는 없음(빼고 다시 담기). 네이티브 사진 선택은 보류 단계와 같음 | handover |
+
 ## 3. 웹 MVP 오픈 이슈
 
 | # | 내용 | 결정 시점 |

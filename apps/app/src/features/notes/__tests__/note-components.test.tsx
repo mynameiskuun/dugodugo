@@ -138,6 +138,7 @@ describe('NOTE-06·07 항목 줄', () => {
     title: '흑돼지 맛집',
     url: null,
     platform: 'youtube',
+    shots: [],
     category_name: '맛집',
     source_item_id: null,
     added_by: 'u2',

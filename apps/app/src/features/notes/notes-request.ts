@@ -8,6 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.types';
 
 import { noteErrorOf, type Activity, type NoteError, type NoteRole } from './note-rules';
+import { copyItemShotsToNote, removeNoteFiles, removeNoteItemFiles, sortNoteShots, uploadNoteShots, type AttachResult, type NoteShot } from './note-shots';
 
 type Client = SupabaseClient<Database>;
 
@@ -67,6 +68,12 @@ export async function renameNote(client: Client, noteId: string, title: string):
 }
 
 export async function deleteNote(client: Client, noteId: string): Promise<void> {
+  // 소유자인지 먼저 — 파일 삭제 정책은 멤버 누구나(항목 빼기용)라, 확인 없이 지우면 거부될 삭제 요청이 파일만 지운다
+  const owner = await client.rpc('is_note_owner', { p_note_id: noteId });
+  if (owner.error) throw new NoteActionError(noteErrorOf(owner.error));
+  if (!owner.data) throw new NoteActionError('not_allowed');
+  // 스크린샷 파일 먼저 (행은 노트와 함께 연쇄 삭제되지만 Storage 파일은 SQL로 지울 수 없다)
+  await removeNoteFiles(client, noteId).catch(() => undefined);
   const rows = check(await client.from('notes').delete().eq('id', noteId).select('id'));
   if (!rows.length) throw new NoteActionError('not_allowed');
 }
@@ -124,13 +131,15 @@ export type NoteItem = {
   created_at: string;
   like_user_ids: string[];
   comment_count: number;
+  /** 공유 노트 스크린샷 (순서대로, 최대 10장) */
+  shots: NoteShot[];
 };
 
 export async function listNoteItems(client: Client, noteId: string): Promise<NoteItem[]> {
   const rows = check(
     await client
       .from('note_items')
-      .select('id, title, url, platform, category_name, source_item_id, added_by, created_at, note_item_likes(user_id), note_comments(count)')
+      .select('id, title, url, platform, category_name, source_item_id, added_by, created_at, note_item_likes(user_id), note_comments(count), note_item_shots(id, storage_path, sort_order)')
       .eq('note_id', noteId)
       .order('created_at', { ascending: false })
       .order('id'),
@@ -146,16 +155,26 @@ export async function listNoteItems(client: Client, noteId: string): Promise<Not
     created_at: r.created_at,
     like_user_ids: (r.note_item_likes ?? []).map((l) => l.user_id),
     comment_count: (r.note_comments as unknown as { count: number }[] | null)?.[0]?.count ?? 0,
+    shots: sortNoteShots(r.note_item_shots ?? []),
   }));
 }
 
-/** (3) 노트 안 "직접 추가": 제목 필수, 링크 선택 */
-export async function addDirectItem(client: Client, userId: string, noteId: string, item: { title: string; url: string | null; platform: string | null }) {
-  done(await client.from('note_items').insert({ note_id: noteId, added_by: userId, title: item.title, url: item.url, platform: item.platform }));
+/** (3) 노트 안 "직접 추가": 제목 필수, 링크·스크린샷(최대 10장) 선택. 스크린샷은 항목을 담은 뒤 붙인다 */
+export async function addDirectItem(
+  client: Client,
+  userId: string,
+  noteId: string,
+  item: { title: string; url: string | null; platform: string | null; files?: readonly Blob[] },
+): Promise<AttachResult> {
+  const row = check(
+    await client.from('note_items').insert({ note_id: noteId, added_by: userId, title: item.title, url: item.url, platform: item.platform }).select('id').single(),
+  );
+  return item.files?.length ? uploadNoteShots(client, noteId, row.id, item.files) : { added: 0, failed: 0 };
 }
 
 /**
- * (2) 보관함 아이템을 노트에 담기 — 복사본(제목·카테고리·링크·플랫폼 + source_item_id). 스크린샷·메모는 복사하지 않는다.
+ * (2) 보관함 아이템을 노트에 담기 — 복사본(제목·카테고리·링크·플랫폼 + source_item_id). 메모는 복사하지 않는다.
+ * 스크린샷은 서버에 올라간 장(최대 10장)을 노트 버킷으로 복사한다(2026-12-03 결정, RULE-06 변경). 기기에서 아직 올리는 중인 장은 빠진다.
  * 같은 원본을 같은 노트에 두 번 담으면 duplicate_item ("이미 담긴 항목이에요")
  */
 export async function addFromItem(
@@ -163,8 +182,8 @@ export async function addFromItem(
   userId: string,
   noteId: string,
   src: { id: string; title: string; url: string | null; platform: string | null; category_name: string | null },
-) {
-  done(
+): Promise<AttachResult> {
+  const row = check(
     await client.from('note_items').insert({
       note_id: noteId,
       added_by: userId,
@@ -173,11 +192,14 @@ export async function addFromItem(
       url: src.url,
       platform: src.platform,
       category_name: src.category_name,
-    }),
+    }).select('id').single(),
   );
+  return copyItemShotsToNote(client, noteId, row.id, src.id);
 }
 
-export async function removeNoteItem(client: Client, noteItemId: string): Promise<void> {
+export async function removeNoteItem(client: Client, noteItemId: string, noteId?: string): Promise<void> {
+  // 스크린샷 파일 먼저 (실패해도 항목 빼기는 진행 — 남은 파일은 노트 멤버만 볼 수 있는 비공개 경로)
+  if (noteId) await removeNoteItemFiles(client, noteId, noteItemId).catch(() => undefined);
   const rows = check(await client.from('note_items').delete().eq('id', noteItemId).select('id'));
   if (!rows.length) throw new NoteActionError('not_allowed');
 }
