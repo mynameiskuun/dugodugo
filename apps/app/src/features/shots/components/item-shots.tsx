@@ -8,16 +8,18 @@ import { addShotsMessage, SHOT_MAX } from '../shot-limits';
 import { addShots, deleteShot, shotsOf, useShots, useShotUris } from '../shots-api';
 import { useUndoableDelete } from '../use-undoable-delete';
 import { useShotPicker } from './shot-picker';
+import { useShotViewer } from './shot-viewer';
 import { ShotStrip } from './shot-strip';
 import { UndoToast } from './undo-toast';
 
-/** SHOT-01 입력 화면·상세 화면의 스크린샷 영역: 추가(선택기) · 삭제(5초 실행 취소) · 업로드 전 장 표시 */
+/** SHOT-01 입력 화면·상세 화면의 스크린샷 영역: 추가(선택기) · 삭제(5초 실행 취소) · 업로드 전 장 표시 · 누르면 크게 보기 */
 export function ItemShots({ userId, itemId }: { userId: string; itemId: string }) {
   const all = useShots(userId);
   const mine = useMemo(() => shotsOf(all, itemId), [all, itemId]);
   const pendingDelete = useUndoableDelete((id) => void deleteShot(userId, itemId, id));
   const visible = useMemo(() => mine.filter((s) => !pendingDelete.hidden.includes(s.id)), [mine, pendingDelete.hidden]);
   const uris = useShotUris(visible);
+  const viewer = useShotViewer(visible.map((s) => ({ id: s.id, uri: uris[s.id] })));
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -38,7 +40,8 @@ export function ItemShots({ userId, itemId }: { userId: string; itemId: string }
   return (
     <View style={styles.wrap}>
       {picker.element}
-      <ShotStrip shots={visible} uris={uris} canAdd={canAdd} onAdd={picker.open} onDelete={pendingDelete.remove} />
+      <ShotStrip shots={visible} uris={uris} canAdd={canAdd} onAdd={picker.open} onDelete={pendingDelete.remove} onOpen={viewer.open} />
+      {viewer.element}
       {busy ? (
         <ThemedText type="small" themeColor="textSecondary">
           스크린샷을 준비하는 중…

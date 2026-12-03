@@ -1,5 +1,6 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -22,7 +23,8 @@ import { refreshNote, useMyNotes } from '@/features/notes/notes-api';
 import { ReminderSection } from '@/features/reminders/components/reminder-section';
 import { addFromItem, NoteActionError } from '@/features/notes/notes-request';
 import { ItemShots } from '@/features/shots/components/item-shots';
-import { firstShots, useShots, useShotUris } from '@/features/shots/shots-api';
+import { useShotViewer } from '@/features/shots/components/shot-viewer';
+import { shotsOf, useShots, useShotUris } from '@/features/shots/shots-api';
 import { useTheme } from '@/hooks/use-theme';
 import { useOfflineQueue } from '@/lib/offline-queue/sync';
 import { supabase } from '@/lib/supabase/client';
@@ -34,8 +36,12 @@ export default function ItemDetailScreen() {
   const note = parseShareNote(noteParam);
   const userId = useSession((s) => s.session?.user.id);
   const { item, isLoading } = useItem(userId, id);
-  const first = firstShots(useShots(userId)).find((s) => s.item_id === id);
-  const firstShotUri = useShotUris(first ? [first] : [])[first?.id ?? ''];
+  // 대표 이미지(첫 스크린샷)를 누르면 이 항목의 스크린샷을 크게 본다
+  const allShots = useShots(userId);
+  const itemShots = useMemo(() => shotsOf(allShots, id), [allShots, id]);
+  const shotUris = useShotUris(itemShots);
+  const firstShotUri = itemShots[0] ? shotUris[itemShots[0].id] : undefined;
+  const viewer = useShotViewer(itemShots.map((s) => ({ id: s.id, uri: shotUris[s.id] })));
   const { data: categories = [] } = useCategories(userId);
   const timeZone = useMyProfile(userId).data?.timezone;
   // RESURF-02: 상세를 열면 본 시각 기록 → "다시 볼 때가 됐어요"에서 빠진다 (항목마다 화면을 열 때 한 번)
@@ -66,7 +72,14 @@ export default function ItemDetailScreen() {
   return (
     <ThemedView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Thumbnail item={item} variant="detail" firstShotUri={firstShotUri} />
+        {firstShotUri ? (
+          <Pressable accessibilityRole="imagebutton" accessibilityLabel="스크린샷 크게 보기" onPress={() => viewer.open(0)}>
+            <Thumbnail item={item} variant="detail" firstShotUri={firstShotUri} />
+          </Pressable>
+        ) : (
+          <Thumbnail item={item} variant="detail" firstShotUri={firstShotUri} />
+        )}
+        {viewer.element}
         {/* 공유로 기존 항목에 이미지를 붙인 결과 (PRD 12장 "10장까지 저장돼요") */}
         {note ? (
           <ThemedText type="small" accessibilityRole="alert">

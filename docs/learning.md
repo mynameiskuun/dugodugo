@@ -413,6 +413,15 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - **이벤트에서 읽을 최신 값**: PanResponder는 칸마다 한 번 만들어 두므로, 콜백 안에서 쓸 최신 개수·칸 높이는 한 객체에 담아 effect에서 갱신한다(`category-manager.tsx` `useDragReorder`). 그리는 중에 ref를 읽고 쓰면 React Compiler 린트(`react-hooks/refs`)가 막는다.
 - **낙관적 표시**: 놓은 순서를 저장 응답 전부터 보여 준다(`pendingIds`). 실패하면 서버가 준 순서로 되돌린다 — React Query의 낙관적 갱신과 같은 생각을 화면 상태로 한 것.
 
+### 스크린샷 크게 보기 (Modal · transform 확대)
+
+- **전체 화면 = `Modal`**: React Native `Modal`은 웹에서 `body` 맨 위에 붙는 겹침 화면이 된다. `onRequestClose`는 Android 뒤로 가기. 키보드(Esc·←→)는 웹에서 `window` 리스너로 따로(`features/shots/components/shot-viewer.tsx`).
+- **확대를 스크롤이 아니라 transform으로**: 처음엔 2.5배 큰 이미지를 가로·세로 ScrollView에 넣고 `scrollTo`로 위치를 맞추려 했지만, 웹에서는 그려지기 전에 부른 스크롤이 0에 걸렸다. `transform: [translateX, translateY, scale]`은 **상태 값만으로** 위치가 정해져 타이밍 문제가 없다. CSS로 치면 `overflow: hidden` 상자 안에서 `transform: translate() scale()`로 보여 주는 것.
+- **확대 위치 계산**(`shot-viewer-rules.ts` `zoomPanFor`): 가운데 c 기준으로 z배 키우면 점 p는 c + (p − c)·z로 간다. 이 점을 가운데로 데려오려면 (c − p)·z만큼 옮기고, 이미지 가장자리 밖이 보이지 않게 ±(z − 1)·크기/2로 자른다(`clampPan`). 계산은 순수 함수로 빼서 단위 테스트 — Spring에서 도메인 계산을 서비스 밖 유틸로 빼 테스트하는 것과 같다.
+- **웹 탭 좌표**: 네이티브 터치 이벤트의 `locationX`(요소 안 좌표)가 웹 클릭에는 없다(NaN). 대신 `pageX`(화면 좌표)에서 보기 영역의 화면 위치(`measureInWindow`)를 뺀다.
+- **안쪽 버튼 vs 바깥 끌기 — Capture**: 두 번 탭을 받는 `Pressable`이 먼저 응답자가 되므로, 바깥의 끌기는 `onMoveShouldSetPanResponderCapture`(캡처 단계)로 움직임이 시작될 때 가져온다. DOM 이벤트의 capture/bubble 단계와 같은 개념.
+- **React Compiler 규칙과 제스처**: PanResponder 콜백에서 읽을 최신 값은 `useState(() => 객체)`에 담아 effect에서 `Object.assign`으로 갱신한다(카테고리 끌기와 같은 방식). `useState`가 준 객체에 직접 대입(`live.start = …`)하면 `react-hooks/immutability`가 막는다 — 안쪽 객체에 복사(`Object.assign(live.start, pan)`)로 바꿨다.
+
 ---
 
 ## 10. 추후 학습 필요
