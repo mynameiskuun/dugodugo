@@ -1,6 +1,6 @@
 /**
- * RESURF-01 홈 "다시 볼 때가 됐어요": 미완료, pending 아님, last_viewed_at이 21일 이상 전. 최대 3개, 오래 안 본 순.
- *           카테고리 "전체"·상태 "전체"일 때만 표시.
+ * RESURF-01 홈 "다시 볼 때가 됐어요": pending 아님, last_viewed_at이 21일 이상 전. 최대 3개, 오래 안 본 순.
+ *           카테고리 "전체"일 때만 표시. (미완료 조건·상태 필터는 RECORD-01 삭제와 함께 없어짐, 2026-12-03)
  * RESURF-02 상세를 열면 last_viewed_at 갱신 → 다시 보기 목록에서 빠진다.
  * (RESURF-03 다가오는 알림은 알림 기능과 함께 M8 — 2026-12-01 결정)
  */
@@ -10,14 +10,13 @@ import { useEffect, useRef } from 'react';
 
 import type { Database } from '@/lib/supabase/database.types';
 
-import type { StatusFilter } from './item-filters';
 import type { Item } from './types';
 
 export const RESURF_DAYS = 21;
 export const RESURF_MAX = 3;
 const DAY_MS = 86_400_000;
 
-type Resurfaceable = Pick<Item, 'id' | 'is_done' | 'status'> & { last_viewed_at?: string | null };
+type Resurfaceable = Pick<Item, 'id' | 'status'> & { last_viewed_at?: string | null };
 
 /** 안 본 지 며칠 (내림) */
 export function daysUnseen(lastViewedAt: string, now: Date): number {
@@ -27,14 +26,14 @@ export function daysUnseen(lastViewedAt: string, now: Date): number {
 /** 다시 볼 항목. last_viewed_at이 없는 항목(기기에만 있는 새 항목)은 방금 본 것으로 친다 */
 export function resurfaceItems<T extends Resurfaceable>(items: readonly T[], now: Date): T[] {
   return items
-    .filter((i) => !i.is_done && i.status === 'ready' && !!i.last_viewed_at && daysUnseen(i.last_viewed_at, now) >= RESURF_DAYS)
+    .filter((i) => i.status === 'ready' && !!i.last_viewed_at && daysUnseen(i.last_viewed_at, now) >= RESURF_DAYS)
     .sort((a, b) => a.last_viewed_at!.localeCompare(b.last_viewed_at!) || a.id.localeCompare(b.id))
     .slice(0, RESURF_MAX);
 }
 
-/** 카테고리 "전체"·상태 "전체"일 때만 */
-export function showResurface(category: string, status: StatusFilter): boolean {
-  return category === 'all' && status === 'all';
+/** 카테고리 "전체"일 때만 */
+export function showResurface(category: string): boolean {
+  return category === 'all';
 }
 
 /**

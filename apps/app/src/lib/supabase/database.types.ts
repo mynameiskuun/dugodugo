@@ -97,14 +97,14 @@ isOneToOne: false
                   ]
                 },"items": {
                   Row: {
-                    "category_id": string | null,"created_at": string,"deleted_at": string | null,"done_at": string | null,"id": string,"is_closed": boolean,"is_done": boolean,"last_viewed_at": string,"memo": string | null,"ocr_text": string | null,"og_image_url": string | null,"og_title_suggestion": string | null,"platform": string | null,"status": string,"title": string | null,"updated_at": string,"url": string | null,"url_raw": string | null,"user_id": string
+                    "category_id": string | null,"created_at": string,"deleted_at": string | null,"id": string,"is_closed": boolean,"last_viewed_at": string,"memo": string | null,"ocr_text": string | null,"og_image_url": string | null,"og_title_suggestion": string | null,"platform": string | null,"status": string,"title": string | null,"updated_at": string,"url": string | null,"url_raw": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "category_id"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"done_at"?: string | null,"id"?: string,"is_closed"?: boolean,"is_done"?: boolean,"last_viewed_at"?: string,"memo"?: string | null,"ocr_text"?: string | null,"og_image_url"?: string | null,"og_title_suggestion"?: string | null,"platform"?: string | null,"status"?: string,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"url_raw"?: string | null,"user_id"?: string
+                    "category_id"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"id"?: string,"is_closed"?: boolean,"last_viewed_at"?: string,"memo"?: string | null,"ocr_text"?: string | null,"og_image_url"?: string | null,"og_title_suggestion"?: string | null,"platform"?: string | null,"status"?: string,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"url_raw"?: string | null,"user_id"?: string
                   }
                   Update: {
-                    "category_id"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"done_at"?: string | null,"id"?: string,"is_closed"?: boolean,"is_done"?: boolean,"last_viewed_at"?: string,"memo"?: string | null,"ocr_text"?: string | null,"og_image_url"?: string | null,"og_title_suggestion"?: string | null,"platform"?: string | null,"status"?: string,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"url_raw"?: string | null,"user_id"?: string
+                    "category_id"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"id"?: string,"is_closed"?: boolean,"last_viewed_at"?: string,"memo"?: string | null,"ocr_text"?: string | null,"og_image_url"?: string | null,"og_title_suggestion"?: string | null,"platform"?: string | null,"status"?: string,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"url_raw"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -461,10 +461,8 @@ isOneToOne: false
               "category_id": string | null,
 "created_at": string,
 "deleted_at": string | null,
-"done_at": string | null,
 "id": string,
 "is_closed": boolean,
-"is_done": boolean,
 "last_viewed_at": string,
 "memo": string | null,
 "ocr_text": string | null,
@@ -520,7 +518,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "search":
-{ Args: { "category_id"?: string,"done_only"?: boolean,"has_reminder"?: boolean,"limit"?: number,"offset"?: number,"q": string }; Returns: {
+{ Args: { "category_id"?: string,"has_reminder"?: boolean,"limit"?: number,"offset"?: number,"q": string }; Returns: {
               "created_at": string,"id": string,"kind": string,"matched_field": string,"note_id": string,"note_title": string,"title": string
             }[]
                            },

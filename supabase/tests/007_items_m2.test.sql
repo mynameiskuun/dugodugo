@@ -1,7 +1,7 @@
--- M2: 아이템 CRUD의 서버 보장 (SHARE-07 멱등, RECORD-01, ITEM-07, ITEM-06 RLS)
+-- M2: 아이템 CRUD의 서버 보장 (SHARE-07 멱등, ITEM-07, ITEM-06 RLS)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(13);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a@test.local'),
@@ -40,22 +40,6 @@ select throws_ok(
   '42501', null,
   'SHARE-07: user_id를 다른 사람으로 지정하면 거부된다');
 
--- RECORD-01: 완료 토글
-select lives_ok(
-  $$update public.items set is_done = true, done_at = '2026-12-01 10:00+09'
-    where id = '11111111-0000-0000-0000-000000000001'$$,
-  'RECORD-01: 완료 처리 시 완료 날짜를 기록한다');
-select is((select done_at from public.items where id = '11111111-0000-0000-0000-000000000001'),
-  '2026-12-01 10:00+09'::timestamptz, 'RECORD-01: 완료 날짜가 저장된다');
-select throws_ok(
-  $$update public.items set is_done = true, done_at = null where id = '11111111-0000-0000-0000-000000000001'$$,
-  '23514', null, 'RECORD-01: 완료인데 날짜가 없으면 거부');
-select throws_ok(
-  $$update public.items set is_done = false where id = '11111111-0000-0000-0000-000000000001'$$,
-  '23514', null, 'RECORD-01: 취소하면서 날짜를 남기면 거부');
-select lives_ok(
-  $$update public.items set is_done = false, done_at = null where id = '11111111-0000-0000-0000-000000000001'$$,
-  'RECORD-01: 다시 누르면 완료 취소 (날짜도 지움)');
 reset role;
 
 -- ════════ B: A의 아이템 수정·삭제 시도 (오프라인 대기열이 다른 계정으로 올라가는 경우 포함) ════════
@@ -89,6 +73,10 @@ select is((select title from public.note_items where id = '33333333-0000-0000-00
   'ITEM-07: 공유 노트에 담긴 복사본은 남는다');
 select is((select source_item_id from public.note_items where id = '33333333-0000-0000-0000-000000000001'), null,
   'ITEM-07: 복사본의 원본 연결만 끊긴다');
+
+-- RECORD-01(해봤어요) 삭제 (2026-12-03 결정): 완료 표시 컬럼이 남아 있지 않다
+select hasnt_column('public', 'items', 'is_done', 'RECORD-01 삭제: items.is_done 없음');
+select hasnt_column('public', 'items', 'done_at', 'RECORD-01 삭제: items.done_at 없음');
 
 select * from finish();
 rollback;

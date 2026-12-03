@@ -35,7 +35,7 @@ const CARD_GAP = Spacing.two;
 
 /**
  * S-HOME 보관함 (2026-12-02 개편, `docs/web-mvp.md` 2-14): 화면 전체가 스크롤되고, 고른 카테고리 목록은 카드 5개 높이 상자 안에서 다시 스크롤.
- * 상단 바(추가·알림·마이페이지)는 탭 공통. 할 일/가봤어요 상태 탭, 입력 안내 배너(→ 알림 화면), 다가오는 알림(→ 마이페이지)은 옮기거나 뺐다.
+ * 상단 바(추가·알림·마이페이지)는 탭 공통. 입력 안내 배너(→ 알림 화면), 다가오는 알림(→ 마이페이지)은 옮기거나 뺐다.
  * CAT-03 카테고리 칩, RESURF-01 다시 볼 때, SHARE-07 업로드 대기 표시
  */
 export default function HomeScreen() {
@@ -50,12 +50,12 @@ export default function HomeScreen() {
   const category = resolveCategoryFilter(savedCategory, categories);
 
   // 상태 필터(할 일·완료)는 없앴다 — 예전에 저장된 선택이 남아 있어도 항상 전체
-  const visible = useMemo(() => filterItems(items, { category, status: 'all' }), [items, category]);
-  const chips = useMemo(() => categoryChips(items, categories, 'all'), [items, categories]);
+  const visible = useMemo(() => filterItems(items, category), [items, category]);
+  const chips = useMemo(() => categoryChips(items, categories), [items, categories]);
   const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
   // RESURF-01: 화면을 연 시각 기준 (21일 계산이 렌더마다 바뀌지 않게)
   const [now] = useState(() => new Date());
-  const resurface = useMemo(() => (showResurface(category, 'all') ? resurfaceItems(items, now) : []), [items, category, now]);
+  const resurface = useMemo(() => (showResurface(category) ? resurfaceItems(items, now) : []), [items, category, now]);
   const waiting = useOfflineQueue((s) => s.ops.filter((o) => o.userId === userId).length);
   const dropped = useOfflineQueue((s) => s.dropped.filter((o) => o.userId === userId).length);
   const queueReady = useOfflineQueue((s) => s.hydrated);
@@ -136,7 +136,6 @@ export default function HomeScreen() {
                     <ItemCard
                       item={item}
                       categoryName={item.category_id ? (categoryName.get(item.category_id) ?? null) : null}
-                      timeZone={timeZone}
                       firstShotUri={firstShotUri.get(item.id)}
                     />
                   </View>

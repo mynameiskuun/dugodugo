@@ -19,8 +19,9 @@ export type SearchRow = {
   created_at: string;
 };
 
-export type SearchFilters = { categoryId: string | null; hasReminder: boolean; doneOnly: boolean };
-export const NO_FILTERS: SearchFilters = { categoryId: null, hasReminder: false, doneOnly: false };
+/** SEARCH-03 필터: 카테고리, 알림 있음 (완료만 필터는 RECORD-01과 함께 삭제, 2026-12-03) */
+export type SearchFilters = { categoryId: string | null; hasReminder: boolean };
+export const NO_FILTERS: SearchFilters = { categoryId: null, hasReminder: false };
 
 /** 요청할 검색어 (없으면 null — 요청하지 않음) */
 export function searchQueryOf(input: string): string | null {
@@ -47,5 +48,5 @@ export function matchLabel(row: Pick<SearchRow, 'kind' | 'matched_field' | 'note
 
 /** 필터가 하나라도 켜져 있으면 공유 노트 결과는 없다 (SEARCH-03 + M6 결정: 카테고리 필터도 내 아이템 기준) */
 export function filtersExcludeNotes(f: SearchFilters): boolean {
-  return f.categoryId !== null || f.hasReminder || f.doneOnly;
+  return f.categoryId !== null || f.hasReminder;
 }

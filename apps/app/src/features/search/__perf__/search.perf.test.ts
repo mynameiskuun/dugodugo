@@ -53,7 +53,6 @@ async function seed(userId: string, categoryIds: string[], tag: string) {
     memo: i % 2 ? `${pick(i, 3)} 메모 ${pick(i, 4)} 다시 가 보기` : null,
     ocr_text: i % 4 === 0 ? Array.from({ length: 30 }, (_, k) => pick(i, k)).join(' ') + ' 영업시간 10:00~21:00' : null,
     category_id: categoryIds[i % categoryIds.length],
-    is_done: false,
   }));
   for (let i = 0; i < rows.length; i += 1000) {
     const { error } = await admin.from('items').insert(rows.slice(i, i + 1000));
@@ -131,8 +130,8 @@ describe('SEARCH-04 성능: 5,000개(+ 다른 사용자 5,000개)에서 300ms �
     expect(r.max).toBeLessThan(300);
   });
 
-  it('필터를 켜도 300ms 이내 (완료만)', async () => {
-    const r = await timed('소금빵', { done_only: true });
+  it('필터를 켜도 300ms 이내 (알림 있음)', async () => {
+    const r = await timed('소금빵', { has_reminder: true });
     expect(r.rows).toBe(0);
     expect(r.max).toBeLessThan(300);
   });

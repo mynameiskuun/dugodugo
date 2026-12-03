@@ -9,8 +9,7 @@ import { useSession } from '@/features/auth/session';
 import { DeleteItemButton } from '@/features/items/components/delete-item-button';
 import { useMyProfile } from '@/features/auth/profile-api';
 import { formatDate } from '@/features/items/format-date';
-import { doneLabel } from '@/features/items/item-rules';
-import { deleteItem, toggleItemDone, updateItem, useCategories, useItem } from '@/features/items/items-api';
+import { deleteItem, updateItem, useCategories, useItem } from '@/features/items/items-api';
 import { platformLabel } from '@/features/items/platform-label';
 import { markItemViewed, useMarkViewedOnOpen } from '@/features/items/resurface';
 import { Thumbnail } from '@/features/preview/components/thumbnail';
@@ -27,7 +26,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useOfflineQueue } from '@/lib/offline-queue/sync';
 import { supabase } from '@/lib/supabase/client';
 
-/** S-DETAIL: 상세(알림 탭 → 여기, REM-05), S-REM 알림 설정, RESURF-02 본 시각 기록, RECORD-01 완료 토글, ITEM-07 삭제(확인 시트), ITEM-08 원본 열기(웹: 새 탭) */
+/** S-DETAIL: 상세(알림 탭 → 여기, REM-05), S-REM 알림 설정, RESURF-02 본 시각 기록, ITEM-07 삭제(확인 시트), ITEM-08 원본 열기(웹: 새 탭) */
 export default function ItemDetailScreen() {
   const theme = useTheme();
   const { id, note: noteParam } = useLocalSearchParams<{ id: string; note?: string }>();
@@ -54,7 +53,6 @@ export default function ItemDetailScreen() {
   }
 
   const categoryName = categories.find((c) => c.id === item.category_id)?.name ?? null;
-  const label = doneLabel(categoryName);
   const source = item.url ?? item.url_raw;
 
   async function remove() {
@@ -135,22 +133,6 @@ export default function ItemDetailScreen() {
           </View>
         ) : null}
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ checked: item.is_done }}
-          accessibilityLabel={item.is_done ? `${label} 취소` : label}
-          onPress={() => toggleItemDone(userId, item)}
-          style={[styles.done, item.is_done ? styles.doneOn : { backgroundColor: theme.backgroundElement }]}>
-          <ThemedText style={item.is_done ? styles.doneOnText : undefined}>
-            {item.is_done && item.done_at ? `✓ ${label} · ${formatDate(item.done_at, timeZone)}` : label}
-          </ThemedText>
-          {item.is_done ? (
-            <ThemedText type="small" style={styles.doneOnText}>
-              다시 누르면 취소
-            </ThemedText>
-          ) : null}
-        </Pressable>
-
         <View style={styles.actions}>
           <Link href={{ pathname: '/items/[id]/edit', params: { id: item.id } }} asChild>
             <Pressable
@@ -177,9 +159,6 @@ const styles = StyleSheet.create({
   pendingBox: { backgroundColor: '#F76B15', borderRadius: 12, padding: Spacing.three, gap: Spacing.one },
   badgeText: { color: '#fff' },
   row: { borderRadius: 12, padding: Spacing.three, gap: Spacing.one, minHeight: 48 },
-  done: { minHeight: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', padding: Spacing.two },
-  doneOn: { backgroundColor: '#30A46C' },
-  doneOnText: { color: '#fff' },
   actions: { flexDirection: 'row', gap: Spacing.two },
   action: { flex: 1, minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

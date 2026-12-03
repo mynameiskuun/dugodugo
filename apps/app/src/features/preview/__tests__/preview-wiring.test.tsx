@@ -41,8 +41,6 @@ const base: Item = {
   title: 'Never Gonna',
   category_id: null,
   memo: null,
-  is_done: false,
-  done_at: null,
   status: 'ready',
   created_at: '2026-12-01T00:00:00Z',
   og_image_url: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',

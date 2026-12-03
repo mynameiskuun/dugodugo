@@ -1,4 +1,4 @@
-import { classify } from '../item-remote';
+import { classify, withoutRemovedColumns } from '../item-remote';
 
 // 기대값 출처: PRD SHARE-07 "연결 복구 시 자동 업로드" — 일시적 실패(네트워크·인증 만료·서버 장애·과부하)는
 // 다시 보내야 하고(버리면 오프라인 변경이 조용히 사라짐), 다시 보내도 실패할 요청(제약 위반 등)은 버려야 한다
@@ -44,5 +44,22 @@ describe('SHARE-07 classify', () => {
     ['중복 키', 409, '23505'],
   ])('drop: %s', (_name, status, code) => {
     expect(classify({ error: err(code), status })).toBe('drop');
+  });
+});
+
+// RECORD-01 삭제(2026-12-03): 업데이트 전 기기에 쌓인 작업의 없어진 컬럼을 그대로 보내면 서버가 거부(PGRST204 → drop)해
+// 같은 작업의 제목·메모까지 잃는다 → 보내기 전에 뺀다
+describe('RECORD-01 삭제 — 예전 대기 작업 정리', () => {
+  it('없어진 is_done·done_at만 빼고 나머지 필드는 그대로', () => {
+    const old = { title: '성수 카페', memo: null, is_done: true, done_at: '2026-12-01T01:00:00.000Z' };
+    expect(withoutRemovedColumns(old)).toEqual({ title: '성수 카페', memo: null });
+    expect(old).toHaveProperty('is_done', true); // 원본(대기열 상태)은 바꾸지 않는다
+  });
+  it('없어진 필드만 있던 작업은 빈 객체', () => {
+    expect(withoutRemovedColumns({ is_done: false, done_at: null })).toEqual({});
+  });
+  it('해당 필드가 없으면 같은 객체 그대로', () => {
+    const data = { title: '제목' };
+    expect(withoutRemovedColumns(data)).toBe(data);
   });
 });
