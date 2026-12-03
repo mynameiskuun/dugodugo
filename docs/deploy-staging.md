@@ -18,16 +18,16 @@
 
 ```
 기능 브랜치 (feat/…, fix/…)  ──PR──▶  dev  ──확인 후 PR──▶  main
-   CI만 (배포 없음)                    CI + 스테이징 배포           CI (운영 배포는 준비 후)
+   CI만 (배포 없음)                    CI + 스테이징 배포           CI + 운영 배포
 ```
 
 | 브랜치 | CI | Vercel | Supabase | 로그인 |
 | --- | --- | --- | --- | --- |
 | 기능 브랜치 | PR에서 실행 | 빌드 건너뜀 | 로컬(`pnpm db:start`) | 개발용 테스트 계정 |
 | **dev** | push·PR에서 실행 + **스테이징 마이그레이션 자동 적용** | **스테이징 배포** `https://<project>-git-dev-<team>.vercel.app` | **스테이징** | 실제 카카오·Google |
-| main | push·PR에서 실행 | 빌드 건너뜀 (운영 준비 후 켬) | 운영(예정) | — |
+| main | push·PR에서 실행 + **운영 마이그레이션(승인 후)** | **운영 배포**(Production 환경변수가 없으면 빌드가 멈춤) | 운영 | 실제 카카오·Google(운영 앱) |
 
-- 배포 대상 브랜치는 `scripts/vercel-ignore-build.sh`의 `DEPLOY_BRANCHES` 한 곳에서 정한다. 운영을 켤 때 `main`을 추가하고 Vercel **Production** 환경변수를 운영 값으로 넣는다.
+- 배포 대상 브랜치는 `scripts/vercel-ignore-build.sh`의 `DEPLOY_BRANCHES` 한 곳에서 정한다(`dev main`). 운영 설정은 **`docs/deploy-production.md`**.
 - 모든 테스트용 설정값(Vercel 환경변수, Supabase Site URL·Redirect URLs, GitHub secrets)은 **dev**를 기준으로 한다.
 
 ---
@@ -103,7 +103,7 @@ Authentication → **URL Configuration**
 
    - `EXPO_PUBLIC_*`는 번들에 그대로 들어가는 공개 값이다. **secret / service_role 키는 넣지 않는다.**
    - `EXPO_PUBLIC_DEV_LOGIN_PASSWORD`는 넣지 않는다 (개발용 테스트 로그인은 운영 빌드·클라우드 주소에서 어차피 숨겨진다).
-   - **Production에는 아무것도 넣지 않는다.** main은 빌드를 건너뛴다(0장). 운영 Supabase를 만들 때 운영 값으로 넣는다.
+   - **Production에는 스테이징 값을 넣지 않는다.** Production은 운영 값으로만(`docs/deploy-production.md` 4장).
    - 빌드 첫 단계(`scripts/check-web-env.mjs`)가 Vercel 빌드에서 위 값을 검사해, **값 누락·http·로컬/사설망 주소·secret 키·개발용 비밀번호**가 있으면 빌드를 멈춘다 (값은 로그에 찍지 않는다).
    - `vercel.json`이 기본 보안 헤더(`nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, 카메라·마이크·위치 권한 차단)를 붙인다.
 4. Settings → Git → **Production Branch는 `main` 그대로** 둔다 (dev는 Preview 환경으로 배포된다).
