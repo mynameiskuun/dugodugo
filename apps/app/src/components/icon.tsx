@@ -7,6 +7,14 @@ import Svg, { Circle, Path, Polyline, Rect } from 'react-native-svg';
  */
 const ICONS = {
   plus: [<Path key="a" d="M5 12h14" />, <Path key="b" d="M12 5v14" />],
+  grip: [
+    <Circle key="a" cx="9" cy="5" r="1" />,
+    <Circle key="b" cx="9" cy="12" r="1" />,
+    <Circle key="c" cx="9" cy="19" r="1" />,
+    <Circle key="d" cx="15" cy="5" r="1" />,
+    <Circle key="e" cx="15" cy="12" r="1" />,
+    <Circle key="f" cx="15" cy="19" r="1" />,
+  ],
   bell: [
     <Path key="a" d="M10.268 21a2 2 0 0 0 3.464 0" />,
     <Path key="b" d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />,

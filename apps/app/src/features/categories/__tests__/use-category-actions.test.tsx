@@ -56,6 +56,15 @@ describe('CAT-02 카테고리 관리 실행', () => {
     expect(t.stale('items')).toBe(false);
   });
 
+  it('드래그로 놓은 순서는 전체 id를 한 번에 보낸다', async () => {
+    const t = setup();
+    const { result } = await renderHook(() => useCategoryActions(U, cats, t.api), { wrapper: t.wrapper });
+    let ok = false;
+    await act(async () => void (ok = await result.current.onReorder(['c1', 'c0'])));
+    expect(ok).toBe(true);
+    expect(t.calls).toEqual(['reorder:c1,c0']);
+  });
+
   it('맨 위에서 위로는 요청하지 않는다', async () => {
     const t = setup();
     const { result } = await renderHook(() => useCategoryActions(U, cats, t.api), { wrapper: t.wrapper });

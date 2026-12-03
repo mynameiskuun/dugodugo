@@ -13,7 +13,7 @@ const cats = (names: string[]) => names.map((name, i) => ({ id: `c${i}`, name, s
 jest.setTimeout(20_000);
 
 async function renderManager(over: Partial<CategoryManagerProps> = {}) {
-  const calls = { add: [] as string[], rename: [] as [string, string][], del: [] as string[], move: [] as [string, number][] };
+  const calls = { add: [] as string[], rename: [] as [string, string][], del: [] as string[], move: [] as [string, number][], reorder: [] as string[][] };
   const props: CategoryManagerProps = {
     categories: cats(['여행', '맛집', '기타']),
     itemCounts: new Map([['c1', 3]]),
@@ -23,6 +23,7 @@ async function renderManager(over: Partial<CategoryManagerProps> = {}) {
     onRename: async (id, n) => (calls.rename.push([id, n]), true),
     onDelete: (id) => void calls.del.push(id),
     onMove: (id, d) => void calls.move.push([id, d]),
+    onReorder: async (ids) => void calls.reorder.push([...ids]),
     ...over,
   };
   await render(<CategoryManager {...props} />);
@@ -116,12 +117,21 @@ describe('CAT-02 카테고리 관리 화면', () => {
     expect(calls.del).toEqual([]);
   });
 
-  it('순서: 맨 위의 ↑, 맨 아래의 ↓는 막혀 있다', async () => {
+  it('순서(화면 낭독기): 맨 위에는 "위로 이동", 맨 아래에는 "아래로 이동"이 없다. 동작하면 한 칸 옮긴다', async () => {
     const calls = await renderManager();
-    expect(screen.getByRole('button', { name: '여행 위로' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: '기타 아래로' })).toBeDisabled();
-    await fireEvent.press(screen.getByRole('button', { name: '맛집 위로' }));
+    const actions = (name: string) => screen.getByLabelText(new RegExp(`^${name} 순서 바꾸기`)).props.accessibilityActions.map((a: { name: string }) => a.name);
+    expect(actions('여행')).toEqual(['moveDown']);
+    expect(actions('맛집')).toEqual(['moveUp', 'moveDown']);
+    expect(actions('기타')).toEqual(['moveUp']);
+    await fireEvent(screen.getByLabelText(/^맛집 순서 바꾸기/), 'accessibilityAction', { nativeEvent: { actionName: 'moveUp' } });
     expect(calls.move).toEqual([['c1', -1]]);
+    expect(calls.reorder).toEqual([]);
+  });
+
+  it('순서: 저장 중(busy)에는 옮기지 않는다', async () => {
+    const calls = await renderManager({ busy: true });
+    await fireEvent(screen.getByLabelText(/^맛집 순서 바꾸기/), 'accessibilityAction', { nativeEvent: { actionName: 'moveDown' } });
+    expect(calls.move).toEqual([]);
   });
 
   it('서버가 거부한 이유(다른 기기에서 바뀜)를 보여 준다', async () => {

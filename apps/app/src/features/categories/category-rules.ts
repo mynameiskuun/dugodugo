@@ -48,12 +48,26 @@ export function categoryErrorOf(e: { code?: string; message?: string } | null | 
   return 'failed';
 }
 
-/** 한 칸 위·아래로 옮긴 뒤의 전체 id 순서. 맨 끝에서 더 못 가면 null */
+/** id를 to번째 자리로 옮긴 뒤의 전체 id 순서 (드래그로 놓은 자리). 자리가 그대로거나 없는 id·범위 밖이면 null(요청하지 않음) */
+export function moveCategoryTo(list: readonly Pick<Category, 'id'>[], id: string, to: number): string[] | null {
+  const from = list.findIndex((c) => c.id === id);
+  if (from < 0 || !Number.isInteger(to) || to < 0 || to >= list.length || to === from) return null;
+  const ids = list.map((c) => c.id);
+  ids.splice(to, 0, ...ids.splice(from, 1));
+  return ids;
+}
+
+/** 한 칸 위·아래로 옮긴 뒤의 전체 id 순서 (화면 낭독기의 "위로/아래로 이동"). 맨 끝에서 더 못 가면 null */
 export function moveCategory(list: readonly Pick<Category, 'id'>[], id: string, dir: -1 | 1): string[] | null {
   const i = list.findIndex((c) => c.id === id);
-  const j = i + dir;
-  if (i < 0 || j < 0 || j >= list.length) return null;
-  const ids = list.map((c) => c.id);
-  [ids[i], ids[j]] = [ids[j], ids[i]];
-  return ids;
+  return i < 0 ? null : moveCategoryTo(list, id, i + dir);
+}
+
+/**
+ * 드래그 중 손가락이 가리키는 자리: 잡은 칸(from)에서 세로로 dy만큼 움직였을 때 몇 번째 자리인지.
+ * step = 칸 높이 + 간격. 반 칸 넘게 움직여야 다음 자리로 넘어가고, 맨 위·맨 아래를 넘지 않는다
+ */
+export function dragTargetIndex(from: number, dy: number, step: number, count: number): number {
+  if (count <= 0 || step <= 0) return from;
+  return Math.min(count - 1, Math.max(0, from + Math.round(dy / step)));
 }
