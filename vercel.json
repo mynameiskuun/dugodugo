@@ -9,7 +9,11 @@
   "rewrites": [
     { "source": "/items/:id/edit", "destination": "/items/[id]/edit" },
     { "source": "/items/:id/input", "destination": "/items/[id]/input" },
-    { "source": "/items/:id", "destination": "/items/[id]" }
+    { "source": "/items/:id", "destination": "/items/[id]" },
+    { "source": "/notes/:id/items/:itemId", "destination": "/notes/[id]/items/[itemId]" },
+    { "source": "/notes/:id/members", "destination": "/notes/[id]/members" },
+    { "source": "/notes/:id", "destination": "/notes/[id]" },
+    { "source": "/invite/:token", "destination": "/invite/[token]" }
   ],
   "headers": [
     {
