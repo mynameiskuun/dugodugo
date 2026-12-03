@@ -114,7 +114,7 @@ export default function InviteScreen() {
     <ThemedView style={styles.container}>
       <View style={styles.inner}>
         <ThemedText type="smallBold" themeColor="textSecondary">
-          MOA 공유 노트 초대
+          두고두고 공유 노트 초대
         </ThemedText>
         {body}
         {signedIn ? (

@@ -15,7 +15,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { nextThemePref, useThemePref } from '@/lib/theme-pref';
 
 /**
- * 탭 화면 공통 상단 바 (어느 탭에서도 같은 자리에 고정): MOA · [＋ 추가] [알림] [화면 모드] [마이페이지]
+ * 탭 화면 공통 상단 바 (어느 탭에서도 같은 자리에 고정): 두고두고 · [＋ 추가] [알림] [화면 모드] [마이페이지]
  * REM-08 알림 배지 = 7일 이내 예정 알림 수 (하단 알림 탭에서 옮겨 옴)
  */
 export function TopBar() {
@@ -33,9 +33,9 @@ export function TopBar() {
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: theme.background, borderBottomColor: theme.backgroundSelected }]}>
       <View style={styles.bar}>
-        <Pressable accessibilityRole="link" accessibilityLabel="MOA 보관함" onPress={() => router.navigate('/')} style={styles.brandButton}>
+        <Pressable accessibilityRole="link" accessibilityLabel="두고두고 보관함" onPress={() => router.navigate('/')} style={styles.brandButton}>
           <ThemedText type="subtitle" style={[styles.brand, { color: theme.link }]}>
-            MOA
+            두고두고
           </ThemedText>
         </Pressable>
         <View style={styles.actions}>
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
     minHeight: 56,
   },
   brandButton: { minHeight: 44, justifyContent: 'center' },
-  brand: { fontSize: 26, lineHeight: 32, fontWeight: 800, letterSpacing: 2 },
+  brand: { fontSize: 22, lineHeight: 30, fontWeight: 800 },
   actions: { flexDirection: 'row', alignItems: 'center' },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   badge: {

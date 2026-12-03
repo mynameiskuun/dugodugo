@@ -7,7 +7,7 @@ import type { ItemFormValues } from '../components/item-form';
 import type { Category } from '../types';
 
 // 기대값 출처: 부록 B "입력 화면 제목: 어떤 게시물인지 직접 기록해 주세요",
-// "폐쇄형 안내: {플랫폼} 게시물은 모아가 내용을 읽지 않아요. 내가 적은 제목·카테고리·메모로 나중에 찾을 수 있어요.",
+// "폐쇄형 안내: {플랫폼} 게시물은 두고두고가 내용을 읽지 않아요. 내가 적은 제목·카테고리·메모로 나중에 찾을 수 있어요.",
 // "나중에 하기 (제목이 없으면 검색되지 않아요)", ITEM-03 "진행 표시 '1/3'", ITEM-01 "공백만 입력 시 미입력",
 // SHARE-09 "'이미 저장한 게시물이에요' + [그래도 저장] [기존 항목 열기]".
 
@@ -43,13 +43,13 @@ describe('SHARE-06 S-INPUT 정보 입력 화면', () => {
     await renderInput();
     expect(screen.getByRole('header')).toHaveTextContent('어떤 게시물인지 직접 기록해 주세요');
     expect(
-      screen.getByText('Instagram 게시물은 모아가 내용을 읽지 않아요. 내가 적은 제목·카테고리·메모로 나중에 찾을 수 있어요.'),
+      screen.getByText('Instagram 게시물은 두고두고가 내용을 읽지 않아요. 내가 적은 제목·카테고리·메모로 나중에 찾을 수 있어요.'),
     ).toBeOnTheScreen();
   });
 
   it('부록 B: 개방형 게시물에는 폐쇄형 안내가 없다', async () => {
     await renderInput({ item: { ...closedItem, platform: 'youtube', is_closed: false, url: 'https://www.youtube.com/watch?v=a' } });
-    expect(screen.queryByText(/모아가 내용을 읽지 않아요/)).toBeNull();
+    expect(screen.queryByText(/두고두고가 내용을 읽지 않아요/)).toBeNull();
   });
 
   it('NORM-01: 공유 텍스트에서 만든 메모 초깃값이 메모 칸에 들어 있다 (NORM-01)', async () => {

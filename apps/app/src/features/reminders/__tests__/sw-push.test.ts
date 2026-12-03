@@ -77,7 +77,7 @@ describe('push → 알림 표시', () => {
     const sw = loadServiceWorker();
     await sw.push(null);
     await sw.push(undefined, 'plain text');
-    expect(sw.shown.map((s) => s.title)).toEqual(['모아', '모아']);
+    expect(sw.shown.map((s) => s.title)).toEqual(['두고두고', '두고두고']);
     expect(sw.shown[1].options.body).toBe('plain text');
     expect(sw.shown.every((s) => s.options.data.url === '/')).toBe(true);
   });

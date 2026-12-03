@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "모아",
+    "name": "두고두고",
     "slug": "moa",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -56,8 +56,8 @@
       "output": "static",
       "bundler": "metro",
       "favicon": "./assets/images/icon.png",
-      "name": "모아",
-      "shortName": "모아",
+      "name": "두고두고",
+      "shortName": "두고두고",
       "lang": "ko",
       "themeColor": "#208AEF",
       "backgroundColor": "#ffffff"

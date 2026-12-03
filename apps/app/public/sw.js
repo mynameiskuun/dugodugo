@@ -1,4 +1,4 @@
-// 모아 서비스 워커
+// 두고두고 서비스 워커
 // - SHARE-07: 오프라인에서도 앱을 열어 저장할 수 있게 앱 셸(HTML·JS·CSS)을 캐시한다.
 //   저장 자체는 IndexedDB 대기열(앱 코드)이 맡고, 연결되면 자동 업로드한다.
 // - RULE-01·03: 같은 출처(우리 앱 파일)만 캐시한다. Supabase API·외부 이미지·SNS 요청은 건드리지 않는다.
@@ -192,7 +192,7 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : '' };
   }
-  const title = typeof data.title === 'string' && data.title ? data.title : '모아';
+  const title = typeof data.title === 'string' && data.title ? data.title : '두고두고';
   event.waitUntil(
     self.registration.showNotification(title, {
       body: typeof data.body === 'string' ? data.body : '',
