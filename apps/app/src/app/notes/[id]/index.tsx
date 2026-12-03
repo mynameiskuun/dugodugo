@@ -15,7 +15,7 @@ import { Avatar } from '@/features/notes/components/avatar';
 import { MemoEditor } from '@/features/notes/components/memo-editor';
 import { NoteItemRow } from '@/features/notes/components/note-item-row';
 import { activityText, NOTE_ERROR } from '@/features/notes/note-rules';
-import { useNote, useNoteAction, useNoteActivities, useNoteItems } from '@/features/notes/notes-api';
+import { useNote, useNoteAction, useNoteActivities, useNoteItems, useNoteShotUris } from '@/features/notes/notes-api';
 import { addDirectItem, removeNoteItem, saveMemo, setLike, type NoteItem } from '@/features/notes/notes-request';
 import { useNoteRealtime } from '@/features/notes/use-note-realtime';
 import { useTheme } from '@/hooks/use-theme';
@@ -46,6 +46,10 @@ export default function NoteDetailScreen() {
     setActivityOpen(!activityOpen);
   }
   useNoteRealtime(id, userId);
+  // 카드 썸네일: 항목마다 첫 스크린샷 (한 번에 서명)
+  const firstPaths = (items.data ?? []).flatMap((it) => (it.shots[0] ? [it.shots[0].storage_path] : []));
+  const shotUris = useNoteShotUris(firstPaths);
+  const [shotNotice, setShotNotice] = useState<string | null>(null);
 
   if (note.isLoading) return <Center><ActivityIndicator /></Center>;
   const n = note.data;
@@ -111,7 +115,20 @@ export default function NoteDetailScreen() {
             </Pressable>
           </View>
           {adding ? (
-            <AddItemForm busy={action.busy} onAdd={async (item) => (await action.run(() => addDirectItem(supabase, userId, n.id, item))).ok} />
+            <AddItemForm
+              busy={action.busy}
+              onAdd={async (item) => {
+                setShotNotice(null);
+                const r = await action.run(() => addDirectItem(supabase, userId, n.id, item));
+                if (r.ok && r.value.failed) setShotNotice(`스크린샷 ${r.value.failed}장을 붙이지 못했어요`);
+                return r.ok;
+              }}
+            />
+          ) : null}
+          {shotNotice ? (
+            <ThemedText type="small" accessibilityRole="alert" style={styles.error}>
+              {shotNotice}
+            </ThemedText>
           ) : null}
           {(items.data ?? []).map((it) => (
             <NoteItemRow
@@ -119,6 +136,7 @@ export default function NoteDetailScreen() {
               item={it}
               myId={userId}
               busy={action.busy}
+              thumbUri={it.shots[0] ? shotUris[it.shots[0].storage_path] : null}
               onOpen={() => router.push({ pathname: '/notes/[id]/items/[itemId]', params: { id: n.id, itemId: it.id } })}
               onToggleLike={(liked) => void action.run(() => setLike(supabase, userId, it.id, liked))}
               onRemove={() => setRemoving(it)}
@@ -178,7 +196,7 @@ export default function NoteDetailScreen() {
         onConfirm={() => {
           const target = removing;
           setRemoving(null);
-          if (target) void action.run(() => removeNoteItem(supabase, target.id));
+          if (target) void action.run(() => removeNoteItem(supabase, target.id, n.id));
         }}
         onCancel={() => setRemoving(null)}
       />

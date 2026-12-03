@@ -6,17 +6,14 @@ import { Thumbnail } from '@/features/preview/components/thumbnail';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-import { formatDate } from '../format-date';
 import { itemHref } from '../item-href';
-import { doneLabel } from '../item-rules';
 import { platformLabel } from '../platform-label';
 import type { Item } from '../types';
 
-/** timeZone: 사용자 시간대(profiles.timezone) */
-type Props = { item: Item; categoryName: string | null; timeZone?: string; firstShotUri?: string | null };
+type Props = { item: Item; categoryName: string | null; firstShotUri?: string | null };
 
 /** 보관함 카드. ITEM-02: 제목 없는 항목은 "정보 입력 필요" 배지, 탭하면 S-INPUT. PREVIEW-05 썸네일 */
-export function ItemCard({ item, categoryName, timeZone, firstShotUri }: Props) {
+export function ItemCard({ item, categoryName, firstShotUri }: Props) {
   const theme = useTheme();
   const meta = [platformLabel(item.platform), categoryName].filter(Boolean).join(' · ');
   const href = itemHref(item);
@@ -43,11 +40,6 @@ export function ItemCard({ item, categoryName, timeZone, firstShotUri }: Props) 
             {meta ? (
               <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.meta}>
                 {meta}
-              </ThemedText>
-            ) : null}
-            {item.is_done && item.done_at ? (
-              <ThemedText type="small" themeColor="textSecondary">
-                ✓ {doneLabel(categoryName)} {formatDate(item.done_at, timeZone)}
               </ThemedText>
             ) : null}
           </View>

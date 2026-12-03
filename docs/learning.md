@@ -125,6 +125,8 @@
 
 - `vercel.json`: 빌드 명령, 산출물 폴더(`apps/app/dist`), `rewrites`(nginx `try_files`와 비슷), 보안 헤더, `ignoreCommand`(dev 브랜치만 빌드).
 - 새 동적 화면을 추가하면 **rewrite와 `sw.js` 매핑 둘 다** 추가해야 새로고침·오프라인에서 열린다(M3 `/items/:id/input`).
+  - 정적 내보내기(`output: static`)는 `/notes/[id]`를 `notes/[id].html` **파일 하나**로 만든다. 앱 안에서 누르면 JS 라우터가 처리해 문제없지만, 주소로 바로 들어오면(초대 링크를 카톡에서 열기, 새로고침) Vercel이 `notes/abc.html`을 찾다 404를 낸다. Spring MVC로 치면 `@GetMapping("/notes/{id}")`가 없어 정적 리소스 핸들러만 도는 상태 — rewrite가 "이 패턴은 저 파일로"를 알려 준다.
+  - M7(공유 노트)에서 `/notes/:id`·`/notes/:id/members`·`/notes/:id/items/:itemId`·`/invite/:token`을 빠뜨려 초대 링크가 404였다(2026-12-03 수정, `vercel.json`·`apps/app/public/sw.js` `DYNAMIC`). 로컬 확인은 `vercel.json`의 rewrite를 그대로 읽는 정적 서버로 `curl` 상태 코드를 본다.
 - 환경변수는 Preview(dev 브랜치) 전용. `EXPO_PUBLIC_*`는 **빌드 때 번들에 박히는 공개 값**(Spring `application.yml`처럼 런타임 주입이 아님).
 
 ## 8. 테스트 도구
@@ -411,6 +413,32 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - **이벤트에서 읽을 최신 값**: PanResponder는 칸마다 한 번 만들어 두므로, 콜백 안에서 쓸 최신 개수·칸 높이는 한 객체에 담아 effect에서 갱신한다(`category-manager.tsx` `useDragReorder`). 그리는 중에 ref를 읽고 쓰면 React Compiler 린트(`react-hooks/refs`)가 막는다.
 - **낙관적 표시**: 놓은 순서를 저장 응답 전부터 보여 준다(`pendingIds`). 실패하면 서버가 준 순서로 되돌린다 — React Query의 낙관적 갱신과 같은 생각을 화면 상태로 한 것.
 
+### 스크린샷 크게 보기 (Modal · transform 확대)
+
+- **전체 화면 = `Modal`**: React Native `Modal`은 웹에서 `body` 맨 위에 붙는 겹침 화면이 된다. `onRequestClose`는 Android 뒤로 가기. 키보드(Esc·←→)는 웹에서 `window` 리스너로 따로(`features/shots/components/shot-viewer.tsx`).
+- **확대를 스크롤이 아니라 transform으로**: 처음엔 2.5배 큰 이미지를 가로·세로 ScrollView에 넣고 `scrollTo`로 위치를 맞추려 했지만, 웹에서는 그려지기 전에 부른 스크롤이 0에 걸렸다. `transform: [translateX, translateY, scale]`은 **상태 값만으로** 위치가 정해져 타이밍 문제가 없다. CSS로 치면 `overflow: hidden` 상자 안에서 `transform: translate() scale()`로 보여 주는 것.
+- **확대 위치 계산**(`shot-viewer-rules.ts` `zoomPanFor`): 가운데 c 기준으로 z배 키우면 점 p는 c + (p − c)·z로 간다. 이 점을 가운데로 데려오려면 (c − p)·z만큼 옮기고, 이미지 가장자리 밖이 보이지 않게 ±(z − 1)·크기/2로 자른다(`clampPan`). 계산은 순수 함수로 빼서 단위 테스트 — Spring에서 도메인 계산을 서비스 밖 유틸로 빼 테스트하는 것과 같다.
+- **웹 탭 좌표**: 네이티브 터치 이벤트의 `locationX`(요소 안 좌표)가 웹 클릭에는 없다(NaN). 대신 `pageX`(화면 좌표)에서 보기 영역의 화면 위치(`measureInWindow`)를 뺀다.
+- **안쪽 버튼 vs 바깥 끌기 — Capture**: 두 번 탭을 받는 `Pressable`이 먼저 응답자가 되므로, 바깥의 끌기는 `onMoveShouldSetPanResponderCapture`(캡처 단계)로 움직임이 시작될 때 가져온다. DOM 이벤트의 capture/bubble 단계와 같은 개념.
+- **React Compiler 규칙과 제스처**: PanResponder 콜백에서 읽을 최신 값은 `useState(() => 객체)`에 담아 effect에서 `Object.assign`으로 갱신한다(카테고리 끌기와 같은 방식). `useState`가 준 객체에 직접 대입(`live.start = …`)하면 `react-hooks/immutability`가 막는다 — 안쪽 객체에 복사(`Object.assign(live.start, pan)`)로 바꿨다.
+
+### 기능 삭제 (컬럼 drop · 함수 시그니처 · 예전 대기 작업)
+
+- **기능을 지울 때도 마이그레이션은 "앞으로만"**: 예전 마이그레이션 파일(`m1`·`m2`·`m6`)은 이미 스테이징·운영에 적용된 이력이라 고치지 않는다. 새 파일 `supabase/migrations/20261208000000_remove_done_record.sql`에서 지운다 — Flyway에서 `V1__`을 고치지 않고 `V9__drop_column`을 추가하는 것과 같다.
+- **지우는 순서**: 컬럼을 쓰는 것부터 → 컬럼. 검색 함수(`search`)가 `i.is_done`을 읽으니 함수를 먼저 지우고 다시 만든 뒤, 제약(`items_done_at_consistent`) → 컬럼(`is_done`·`done_at`) 순. SQL 함수 본문은 만들 때 컬럼 참조를 검사하므로 순서가 틀리면 적용 자체가 실패한다.
+- **Postgres 함수는 "이름 + 인자 타입 목록"이 정체**: `search(text, uuid, boolean, boolean, int, int)`에서 인자 하나를 빼면 다른 함수다(Java 메서드 오버로딩처럼). `create or replace`로는 인자 목록을 바꿀 수 없어 `drop function` 후 `create`, 그리고 새 시그니처로 `grant execute`를 다시 해야 한다(지우면 권한도 같이 사라짐). 앱은 이름 붙은 인자(`{ q, category_id, has_reminder }`)로 부르므로 옛·새 함수 모두에 맞는다.
+- **이미 기기에 쌓인 데이터는 옛 모양**: 오프라인 대기열(IndexedDB)에는 업데이트 전에 만든 작업이 그대로 있다. PostgREST는 없는 컬럼을 보내면 `PGRST204`로 거부하고, 우리 분류(`classify`)는 그걸 "다시 보내도 실패" → drop으로 보내 같은 작업의 제목·메모까지 잃는다. 그래서 보내기 직전에 없어진 필드를 뺀다(`apps/app/src/features/items/item-remote.ts` `withoutRemovedColumns`). Spring으로 치면 메시지 큐에 남은 옛 버전 페이로드를 컨슈머에서 호환 처리하는 것.
+- **공유 로컬 DB를 건드리지 않고 마이그레이션 시험**: 다른 작업이 같은 로컬 DB를 쓰는 중이면 컬럼을 지우는 마이그레이션을 바로 적용하기 곤란하다. `begin; <마이그레이션>; <pgTAP 테스트>; rollback;`으로 한 트랜잭션 안에서 적용·검사·되돌림(Postgres는 DDL도 트랜잭션으로 되돌릴 수 있다 — MySQL과 다른 점).
+
+### 공유 노트 스크린샷 (버킷 간 복사 · Storage 정책 헬퍼 · 트리거 순서)
+
+- **Storage 권한도 RLS**: Supabase Storage 파일은 `storage.objects` 표의 행이라, 버킷별 접근은 그 표의 정책으로 정한다. 노트 버킷은 경로 첫 폴더(노트 id)로 멤버인지, 둘째 폴더(항목 id)로 담은 사람인지 본다 — `supabase/migrations/20261209000000_note_item_shots.sql` `note_shot_path_allowed`. Spring Security의 `@PreAuthorize("@noteSecurity.canUpload(#path)")`처럼 판단을 함수 하나로 모은 것.
+- **정책 안에서 캐스트 조심**: `(storage.foldername(name))[1]::uuid`를 정책에 바로 쓰면 uuid가 아닌 경로에서 캐스트 오류(500)가 난다. SQL의 `and`는 평가 순서를 보장하지 않아 앞 조건으로 막을 수 없다 → plpgsql 함수에서 정규식으로 먼저 거르고 캐스트.
+- **버킷 간 서버 복사**: `storage.from('shots').copy(from, to, { destinationBucket: 'note-shots' })` — 파일이 기기를 거치지 않는다. 원본 읽기 권한과 대상 쓰기 권한(두 정책)을 모두 통과해야 한다 (`features/notes/note-shots.ts`).
+- **BEFORE 트리거가 RLS보다 먼저**: insert 때 BEFORE 트리거(경로·장수 검사)가 먼저 돌고, RLS `with check`는 그 뒤. 그래서 권한 없는 요청도 경로가 틀리면 23514(검사 위반)로 먼저 거부된다 — 테스트에서 "권한 거부"를 보려면 경로는 맞게 줘야 한다 (`supabase/tests/018_note_item_shots.test.sql`).
+- **행 잠금에는 UPDATE 권한이 필요**: `select … for update/for share`는 그 표의 UPDATE 권한이 있어야 한다. `note_items`는 수정 권한이 없어 잠글 수 없어서, 동시 추가 직렬화는 `pg_advisory_xact_lock`(키 기반 잠금)으로.
+- **부수 효과의 순서**: 파일 삭제 정책은 "멤버 누구나"인데, 노트 삭제는 "소유자만"이다. 파일을 먼저 지우고 노트 삭제가 거부되면 파일만 사라진다 → 권한 확인(`is_note_owner`)을 맨 앞에. Spring에서 트랜잭션 밖 부수 효과(파일·메일)를 권한 검사 뒤로 미루는 것과 같다 (`notes-request.ts` `deleteNote`).
+
 ---
 
 ## 10. 추후 학습 필요
@@ -428,13 +456,14 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - [ ] Supabase Edge Functions(Deno 런타임, 배포·시크릿) — M4 `fetch_open_metadata` 구현됨(5장). 남은 것: Deno 자체 도구(`deno test`·`deno check`), 함수 시크릿(`supabase secrets set`), 호출 횟수 제한(rate limit)
 - [ ] SSRF(서버 측 요청 위조)와 방어 — 사설 IP 차단, 리다이렉트 단계별 검사, DNS 리바인딩 한계 (`supabase/functions/_shared/open-metadata.ts`)
 - [ ] HTTP 리다이렉트(301·302·307·308)와 `fetch`의 `redirect: 'manual'`, 문자 인코딩(UTF-8·EUC-KR, `TextDecoder`)
-- [ ] Supabase Storage(비공개 버킷, 서명 URL, 정책) — M5-1 구현됨(9장 M5-1). 남은 것: 이미지 변환(Storage image transformation, 유료 플랜)·CDN 캐시와 서명 URL의 관계, 사용량·비용 모니터링
+- [ ] Supabase Storage(비공개 버킷, 서명 URL, 정책) — M5-1 구현됨(9장 M5-1), 노트 버킷·버킷 간 복사 구현됨. 남은 것: 고아 파일(행 없이 남은 파일) 정기 정리, 이미지 변환(Storage image transformation, 유료 플랜)·CDN 캐시와 서명 URL의 관계, 사용량·비용 모니터링
 - [ ] Web Worker + Tesseract.js(브라우저 OCR) — M5-1 구현됨. 남은 것: 정확도 개선(전처리: 흑백·대비), 모바일 메모리·속도 측정, Worker 메시지 직렬화 비용
 - [ ] IndexedDB(트랜잭션·버전 업그레이드·저장 한도와 브라우저의 데이터 삭제 정책) — 오프라인 대기열·스크린샷 보관·공유 이미지 보관함
 - [ ] Service Worker fetch 가로채기·Web Share Target Level 2(POST·files)·업데이트 시점(언제 새 sw.js가 제어하나) — `public/sw.js`
 - [ ] Postgres `security definer` 함수의 위험과 안전한 작성법(search_path 고정, 범위 최소화, 권한 revoke) — `20261202110000_shot_ocr_trigger_definer.sql`
 - [ ] Supabase Auth 관리 API와 DB 역할(`supabase_auth_admin`·`authenticated`·`service_role`) — 계정 삭제(AUTH-04) 구현됨(9장 M9-1). 남은 것: 다른 기기 세션 즉시 무효화(토큰 만료 시간·refresh token 폐기), 삭제 감사 로그를 개인정보 없이 남기는 법
 - [ ] 개인정보 삭제 요구와 백업(PITR·일일 백업에 남은 데이터의 보존 기간) — "30일 내 영구 삭제"를 운영에서 지키려면 백업 보존 정책 확인 필요
+- [ ] 무중단 스키마 변경(expand-contract: 새 코드가 옛 컬럼 없이도 돌게 먼저 배포 → 그다음 컬럼 삭제) — RECORD-01 삭제는 마이그레이션이 번들보다 먼저 적용돼 옛 번들이 잠깐 실패할 수 있었다(`docs/web-mvp.md` 2-19). 사용자가 늘면 배포 순서를 둘로 나누는 법
 - [ ] PostgreSQL 트리거·`for update` 행 잠금·동시성(경합 시 10장 제한) — `20261202000000_m5_shots.sql`
 - [ ] Postgres advisory lock(`pg_advisory_xact_lock`)과 행 잠금의 차이, 키 설계(해시 충돌) — `20261203000000_cat02_category_manage.sql` 30개 제한
 - [ ] `pg_trgm` 인덱스·`ILIKE` 성능, `EXPLAIN ANALYZE` — M6 검색 구현됨(`20261204000000_m6_search.sql`, 5,000개 75ms). 남은 것: `EXPLAIN (ANALYZE, BUFFERS)`로 실행 계획 읽기, 사용자당 수만 개일 때 trigram·`pg_bigm` 비교

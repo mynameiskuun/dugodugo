@@ -15,10 +15,12 @@ type Props = {
   canAdd: boolean;
   onAdd: () => void;
   onDelete: (id: string) => void;
+  /** 장을 누르면 전체 화면 보기 (없으면 누를 수 없음) */
+  onOpen?: (index: number) => void;
 };
 
-/** SHOT-01 스크린샷 줄: 장마다 × 삭제, 끝에 + 추가(10장이면 숨김), "3/10" 개수 */
-export function ShotStrip({ shots, uris, canAdd, onAdd, onDelete }: Props) {
+/** SHOT-01 스크린샷 줄: 장마다 × 삭제, 끝에 + 추가(10장이면 숨김), "3/10" 개수. 장을 누르면 크게 보기 */
+export function ShotStrip({ shots, uris, canAdd, onAdd, onDelete, onOpen }: Props) {
   const theme = useTheme();
   const full = shots.length >= SHOT_MAX;
   return (
@@ -34,6 +36,14 @@ export function ShotStrip({ shots, uris, canAdd, onAdd, onDelete }: Props) {
           <View key={s.id} style={[styles.tile, { backgroundColor: theme.backgroundElement }]}>
             {uris[s.id] ? (
               <Image source={{ uri: uris[s.id] }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
+            ) : null}
+            {onOpen && uris[s.id] ? (
+              <Pressable
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`스크린샷 ${i + 1} 크게 보기`}
+                onPress={() => onOpen(i)}
+                style={StyleSheet.absoluteFill}
+              />
             ) : null}
             {s.local ? (
               <View style={styles.badge}>

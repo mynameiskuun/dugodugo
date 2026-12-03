@@ -1,5 +1,6 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -9,8 +10,7 @@ import { useSession } from '@/features/auth/session';
 import { DeleteItemButton } from '@/features/items/components/delete-item-button';
 import { useMyProfile } from '@/features/auth/profile-api';
 import { formatDate } from '@/features/items/format-date';
-import { doneLabel } from '@/features/items/item-rules';
-import { deleteItem, toggleItemDone, updateItem, useCategories, useItem } from '@/features/items/items-api';
+import { deleteItem, updateItem, useCategories, useItem } from '@/features/items/items-api';
 import { platformLabel } from '@/features/items/platform-label';
 import { markItemViewed, useMarkViewedOnOpen } from '@/features/items/resurface';
 import { Thumbnail } from '@/features/preview/components/thumbnail';
@@ -22,20 +22,25 @@ import { refreshNote, useMyNotes } from '@/features/notes/notes-api';
 import { ReminderSection } from '@/features/reminders/components/reminder-section';
 import { addFromItem, NoteActionError } from '@/features/notes/notes-request';
 import { ItemShots } from '@/features/shots/components/item-shots';
-import { firstShots, useShots, useShotUris } from '@/features/shots/shots-api';
+import { useShotViewer } from '@/features/shots/components/shot-viewer';
+import { shotsOf, useShots, useShotUris } from '@/features/shots/shots-api';
 import { useTheme } from '@/hooks/use-theme';
 import { useOfflineQueue } from '@/lib/offline-queue/sync';
 import { supabase } from '@/lib/supabase/client';
 
-/** S-DETAIL: 상세(알림 탭 → 여기, REM-05), S-REM 알림 설정, RESURF-02 본 시각 기록, RECORD-01 완료 토글, ITEM-07 삭제(확인 시트), ITEM-08 원본 열기(웹: 새 탭) */
+/** S-DETAIL: 상세(알림 탭 → 여기, REM-05), S-REM 알림 설정, RESURF-02 본 시각 기록, ITEM-07 삭제(확인 시트), ITEM-08 원본 열기(웹: 새 탭) */
 export default function ItemDetailScreen() {
   const theme = useTheme();
   const { id, note: noteParam } = useLocalSearchParams<{ id: string; note?: string }>();
   const note = parseShareNote(noteParam);
   const userId = useSession((s) => s.session?.user.id);
   const { item, isLoading } = useItem(userId, id);
-  const first = firstShots(useShots(userId)).find((s) => s.item_id === id);
-  const firstShotUri = useShotUris(first ? [first] : [])[first?.id ?? ''];
+  // 대표 이미지(첫 스크린샷)를 누르면 이 항목의 스크린샷을 크게 본다
+  const allShots = useShots(userId);
+  const itemShots = useMemo(() => shotsOf(allShots, id), [allShots, id]);
+  const shotUris = useShotUris(itemShots);
+  const firstShotUri = itemShots[0] ? shotUris[itemShots[0].id] : undefined;
+  const viewer = useShotViewer(itemShots.map((s) => ({ id: s.id, uri: shotUris[s.id] })));
   const { data: categories = [] } = useCategories(userId);
   const timeZone = useMyProfile(userId).data?.timezone;
   // RESURF-02: 상세를 열면 본 시각 기록 → "다시 볼 때가 됐어요"에서 빠진다 (항목마다 화면을 열 때 한 번)
@@ -54,7 +59,6 @@ export default function ItemDetailScreen() {
   }
 
   const categoryName = categories.find((c) => c.id === item.category_id)?.name ?? null;
-  const label = doneLabel(categoryName);
   const source = item.url ?? item.url_raw;
 
   async function remove() {
@@ -66,7 +70,14 @@ export default function ItemDetailScreen() {
   return (
     <ThemedView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Thumbnail item={item} variant="detail" firstShotUri={firstShotUri} />
+        {firstShotUri ? (
+          <Pressable accessibilityRole="imagebutton" accessibilityLabel="스크린샷 크게 보기" onPress={() => viewer.open(0)}>
+            <Thumbnail item={item} variant="detail" firstShotUri={firstShotUri} />
+          </Pressable>
+        ) : (
+          <Thumbnail item={item} variant="detail" firstShotUri={firstShotUri} />
+        )}
+        {viewer.element}
         {/* 공유로 기존 항목에 이미지를 붙인 결과 (PRD 12장 "10장까지 저장돼요") */}
         {note ? (
           <ThemedText type="small" accessibilityRole="alert">
@@ -135,22 +146,6 @@ export default function ItemDetailScreen() {
           </View>
         ) : null}
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ checked: item.is_done }}
-          accessibilityLabel={item.is_done ? `${label} 취소` : label}
-          onPress={() => toggleItemDone(userId, item)}
-          style={[styles.done, item.is_done ? styles.doneOn : { backgroundColor: theme.backgroundElement }]}>
-          <ThemedText style={item.is_done ? styles.doneOnText : undefined}>
-            {item.is_done && item.done_at ? `✓ ${label} · ${formatDate(item.done_at, timeZone)}` : label}
-          </ThemedText>
-          {item.is_done ? (
-            <ThemedText type="small" style={styles.doneOnText}>
-              다시 누르면 취소
-            </ThemedText>
-          ) : null}
-        </Pressable>
-
         <View style={styles.actions}>
           <Link href={{ pathname: '/items/[id]/edit', params: { id: item.id } }} asChild>
             <Pressable
@@ -177,9 +172,6 @@ const styles = StyleSheet.create({
   pendingBox: { backgroundColor: '#F76B15', borderRadius: 12, padding: Spacing.three, gap: Spacing.one },
   badgeText: { color: '#fff' },
   row: { borderRadius: 12, padding: Spacing.three, gap: Spacing.one, minHeight: 48 },
-  done: { minHeight: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', padding: Spacing.two },
-  doneOn: { backgroundColor: '#30A46C' },
-  doneOnText: { color: '#fff' },
   actions: { flexDirection: 'row', gap: Spacing.two },
   action: { flex: 1, minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

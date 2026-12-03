@@ -97,14 +97,14 @@ isOneToOne: false
                   ]
                 },"items": {
                   Row: {
-                    "category_id": string | null,"created_at": string,"deleted_at": string | null,"done_at": string | null,"id": string,"is_closed": boolean,"is_done": boolean,"last_viewed_at": string,"memo": string | null,"ocr_text": string | null,"og_image_url": string | null,"og_title_suggestion": string | null,"platform": string | null,"status": string,"title": string | null,"updated_at": string,"url": string | null,"url_raw": string | null,"user_id": string
+                    "category_id": string | null,"created_at": string,"deleted_at": string | null,"id": string,"is_closed": boolean,"last_viewed_at": string,"memo": string | null,"ocr_text": string | null,"og_image_url": string | null,"og_title_suggestion": string | null,"platform": string | null,"status": string,"title": string | null,"updated_at": string,"url": string | null,"url_raw": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "category_id"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"done_at"?: string | null,"id"?: string,"is_closed"?: boolean,"is_done"?: boolean,"last_viewed_at"?: string,"memo"?: string | null,"ocr_text"?: string | null,"og_image_url"?: string | null,"og_title_suggestion"?: string | null,"platform"?: string | null,"status"?: string,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"url_raw"?: string | null,"user_id"?: string
+                    "category_id"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"id"?: string,"is_closed"?: boolean,"last_viewed_at"?: string,"memo"?: string | null,"ocr_text"?: string | null,"og_image_url"?: string | null,"og_title_suggestion"?: string | null,"platform"?: string | null,"status"?: string,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"url_raw"?: string | null,"user_id"?: string
                   }
                   Update: {
-                    "category_id"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"done_at"?: string | null,"id"?: string,"is_closed"?: boolean,"is_done"?: boolean,"last_viewed_at"?: string,"memo"?: string | null,"ocr_text"?: string | null,"og_image_url"?: string | null,"og_title_suggestion"?: string | null,"platform"?: string | null,"status"?: string,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"url_raw"?: string | null,"user_id"?: string
+                    "category_id"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"id"?: string,"is_closed"?: boolean,"last_viewed_at"?: string,"memo"?: string | null,"ocr_text"?: string | null,"og_image_url"?: string | null,"og_title_suggestion"?: string | null,"platform"?: string | null,"status"?: string,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"url_raw"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -222,6 +222,38 @@ isOneToOne: false
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"note_item_shots": {
+                  Row: {
+                    "added_by": string,"created_at": string,"id": string,"note_id": string,"note_item_id": string,"sort_order": number,"storage_path": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_by"?: string,"created_at"?: string,"id"?: string,"note_id": string,"note_item_id": string,"sort_order"?: number,"storage_path": string
+                  }
+                  Update: {
+                    "added_by"?: string,"created_at"?: string,"id"?: string,"note_id"?: string,"note_item_id"?: string,"sort_order"?: number,"storage_path"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "note_item_shots_added_by_fkey"
+      columns: ["added_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "note_item_shots_note_id_fkey"
+      columns: ["note_id"]
+isOneToOne: false
+      referencedRelation: "notes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "note_item_shots_note_item_id_fkey"
+      columns: ["note_item_id"]
+isOneToOne: false
+      referencedRelation: "note_items"
       referencedColumns: ["id"]
     }
                   ]
@@ -461,10 +493,8 @@ isOneToOne: false
               "category_id": string | null,
 "created_at": string,
 "deleted_at": string | null,
-"done_at": string | null,
 "id": string,
 "is_closed": boolean,
-"is_done": boolean,
 "last_viewed_at": string,
 "memo": string | null,
 "ocr_text": string | null,
@@ -484,6 +514,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"note_shot_path_allowed":
+{ Args: { "p_adder": boolean,"p_name": string }; Returns: boolean
+                           },
 "my_notes":
 { Args: Record<PropertyKey, never>; Returns: {
               "id": string,"item_count": number,"last_activity": Json,"last_activity_at": string,"member_count": number,"members": Json,"my_role": string,"title": string
@@ -520,7 +553,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "search":
-{ Args: { "category_id"?: string,"done_only"?: boolean,"has_reminder"?: boolean,"limit"?: number,"offset"?: number,"q": string }; Returns: {
+{ Args: { "category_id"?: string,"has_reminder"?: boolean,"limit"?: number,"offset"?: number,"q": string }; Returns: {
               "created_at": string,"id": string,"kind": string,"matched_field": string,"note_id": string,"note_title": string,"title": string
             }[]
                            },

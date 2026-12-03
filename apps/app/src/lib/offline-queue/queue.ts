@@ -100,8 +100,6 @@ export function applyOps(serverRows: readonly Item[], ops: readonly QueueOp[], u
         ...op.data,
         title: op.data.title?.trim() ? op.data.title.trim() : null,
         status: statusOf(op.data.title),
-        is_done: op.data.is_done ?? false,
-        done_at: op.data.done_at ?? null,
         created_at: op.at,
         og_image_url: op.data.og_image_url ?? null,
         og_title_suggestion: op.data.og_title_suggestion ?? null,

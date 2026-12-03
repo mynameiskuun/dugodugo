@@ -37,6 +37,20 @@ export function classifyStorage(error: unknown): SendResult {
 
 const FK_VIOLATION = '23503';
 
+/** RECORD-01(해봤어요) 삭제(2026-12-03)로 서버에서 없어진 컬럼 */
+const REMOVED_COLUMNS = ['is_done', 'done_at'] as const;
+
+/**
+ * 업데이트 전에 기기에 쌓인 작업에는 없어진 컬럼이 남아 있을 수 있다. 그대로 보내면 서버가 PGRST204(없는 컬럼)로 거부하고,
+ * drop으로 분류돼 같은 작업의 제목·메모까지 잃는다 → 보내기 전에 뺀다.
+ */
+export function withoutRemovedColumns<T extends object>(data: T): T {
+  if (!REMOVED_COLUMNS.some((k) => k in data)) return data;
+  const copy = { ...data } as Record<string, unknown>;
+  for (const k of REMOVED_COLUMNS) delete copy[k];
+  return copy as unknown as T;
+}
+
 export type SendDeps = { getBlob?: (shotId: string) => Promise<Blob | null> };
 
 export async function sendOp(client: Client, op: QueueOp, deps: SendDeps = {}): Promise<SendResult> {
@@ -61,7 +75,7 @@ export async function sendOp(client: Client, op: QueueOp, deps: SendDeps = {}): 
 
   if (op.kind === 'create') {
     // 이미 올라간 id면 아무것도 하지 않는다: 재전송이 먼저 저장된 값(또는 다른 기기의 수정)을 덮지 않게
-    const write = (data: typeof op.data) => items().upsert(data, { onConflict: 'id', ignoreDuplicates: true });
+    const write = (data: typeof op.data) => items().upsert(withoutRemovedColumns(data), { onConflict: 'id', ignoreDuplicates: true });
     let res = await write(op.data);
     // 오프라인 동안 다른 기기에서 카테고리가 삭제됐으면 미분류로 저장 (CAT-02 "삭제 시 미분류") — 항목은 잃지 않는다
     if (res.error?.code === FK_VIOLATION && op.data.category_id) res = await write({ ...op.data, category_id: null });
@@ -69,7 +83,9 @@ export async function sendOp(client: Client, op: QueueOp, deps: SendDeps = {}): 
   }
 
   if (op.kind === 'update') {
-    const write = (data: typeof op.data) => items().update(data).eq('id', op.id);
+    // 없어진 컬럼만 담긴 작업(예전 완료 토글)은 보낼 것이 없다 → 끝난 것으로
+    if (Object.keys(withoutRemovedColumns(op.data)).length === 0) return 'ok';
+    const write = (data: typeof op.data) => items().update(withoutRemovedColumns(data)).eq('id', op.id);
     let res = await write(op.data);
     if (res.error?.code === FK_VIOLATION && op.data.category_id) res = await write({ ...op.data, category_id: null });
     return classify(res);

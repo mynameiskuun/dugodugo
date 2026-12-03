@@ -125,8 +125,6 @@ function serverItem(id: string, over: Partial<Item> = {}): Item {
     title: `서버 ${id}`,
     category_id: null,
     memo: null,
-    is_done: false,
-    done_at: null,
     status: 'ready',
     created_at: '2026-11-01T00:00:00.000Z',
     og_image_url: null,
@@ -139,7 +137,7 @@ describe('SHARE-07 applyOps (대기 중 변경을 화면에 즉시 반영)', () 
   it('업로드 전 생성 항목이 목록에 보인다 (제목 없으면 pending)', () => {
     const rows = applyOps([], [create('a')], U);
     expect(rows).toEqual([
-      expect.objectContaining({ id: 'a', title: null, status: 'pending', is_done: false, done_at: null, created_at: AT, platform: 'youtube' }),
+      expect.objectContaining({ id: 'a', title: null, status: 'pending', created_at: AT, platform: 'youtube' }),
     ]);
   });
 
@@ -150,22 +148,6 @@ describe('SHARE-07 applyOps (대기 중 변경을 화면에 즉시 반영)', () 
   it('수정 대기: 서버 값 위에 덮어 보이고, 제목을 지우면 pending', () => {
     const rows = applyOps([serverItem('s1')], [update('s1', { title: '   ', memo: '새 메모' })], U);
     expect(rows[0]).toMatchObject({ title: null, status: 'pending', memo: '새 메모' });
-  });
-
-  it('완료 토글 대기가 보인다', () => {
-    const rows = applyOps([serverItem('s1')], [update('s1', { is_done: true, done_at: AT })], U);
-    expect(rows[0]).toMatchObject({ is_done: true, done_at: AT });
-  });
-
-  it('RECORD-01: 업로드 전 생성 항목의 완료 토글이 보인다 (생성에 합쳐진 완료 상태)', () => {
-    const ops = enqueue([create('a')], update('a', { is_done: true, done_at: AT }));
-    expect(applyOps([], ops, U)[0]).toMatchObject({ is_done: true, done_at: AT });
-  });
-
-  it('RECORD-01: 업로드 전 생성 항목의 완료를 다시 누르면 취소로 보인다', () => {
-    const done = enqueue([create('a')], update('a', { is_done: true, done_at: AT }));
-    const undone = enqueue(done, update('a', { is_done: false, done_at: null }));
-    expect(applyOps([], undone, U)[0]).toMatchObject({ is_done: false, done_at: null });
   });
 
   it('서버 행도 생성 대기도 없는 수정은 표시하지 않는다 (필드 빈 카드 방지)', () => {

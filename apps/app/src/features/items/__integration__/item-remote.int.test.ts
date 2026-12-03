@@ -152,12 +152,24 @@ describe('SHARE-07 sendOp (실제 로컬 Supabase)', () => {
     expect(await sendOp(offline, createOp(a.id))).toBe('retry');
   });
 
-  it('ITEM-06 / RECORD-01: 수정·완료 토글이 반영된다', async () => {
+  it('ITEM-06: 수정이 반영된다', async () => {
     const op = createOp(a.id);
     await sendOp(a.client, op);
-    const done = { opId: randomUUID(), kind: 'update', id: op.id, userId: a.id, at: '', data: { title: '성수 카페', is_done: true, done_at: '2026-12-01T01:00:00.000Z' } } satisfies QueueOp;
-    expect(await sendOp(a.client, done)).toBe('ok');
-    expect((await row(op.id))[0]).toMatchObject({ title: '성수 카페', is_done: true, done_at: '2026-12-01T01:00:00+00:00' });
+    const edit = { opId: randomUUID(), kind: 'update', id: op.id, userId: a.id, at: '', data: { title: '성수 카페' } } satisfies QueueOp;
+    expect(await sendOp(a.client, edit)).toBe('ok');
+    expect((await row(op.id))[0]).toMatchObject({ title: '성수 카페' });
+  });
+
+  it('RECORD-01 삭제 전에 기기에 쌓인 작업(없어진 is_done·done_at 포함)도 나머지 수정은 반영된다', async () => {
+    const op = createOp(a.id);
+    // 업데이트 전 앱이 저장해 둔 작업 모양 (지금 타입에는 없는 필드)
+    const old = { ...op, data: { ...op.data, is_done: true, done_at: '2026-12-01T01:00:00.000Z' } } as QueueOp;
+    expect(await sendOp(a.client, old)).toBe('ok');
+    const edit = { opId: randomUUID(), kind: 'update', id: op.id, userId: a.id, at: '', data: { memo: '예전 대기 작업', is_done: false, done_at: null } } as QueueOp;
+    expect(await sendOp(a.client, edit)).toBe('ok');
+    const onlyRemoved = { opId: randomUUID(), kind: 'update', id: op.id, userId: a.id, at: '', data: { is_done: true, done_at: '2026-12-01T01:00:00.000Z' } } as QueueOp;
+    expect(await sendOp(a.client, onlyRemoved)).toBe('ok');
+    expect((await row(op.id))[0]).toMatchObject({ id: op.id, memo: '예전 대기 작업' });
   });
 
   it('ITEM-07: 삭제 후 같은 삭제를 다시 보내도 ok (재전송 안전)', async () => {

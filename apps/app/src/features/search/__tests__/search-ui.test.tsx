@@ -51,7 +51,6 @@ describe('SEARCH-03 필터를 켜면 공유 노트 제외', () => {
   it('하나라도 켜면 true, 모두 꺼져 있으면 false', () => {
     expect(filtersExcludeNotes(NO_FILTERS)).toBe(false);
     expect(filtersExcludeNotes({ ...NO_FILTERS, hasReminder: true })).toBe(true);
-    expect(filtersExcludeNotes({ ...NO_FILTERS, doneOnly: true })).toBe(true);
     expect(filtersExcludeNotes({ ...NO_FILTERS, categoryId: 'c1' })).toBe(true);
   });
 });
