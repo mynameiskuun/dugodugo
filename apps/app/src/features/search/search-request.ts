@@ -13,7 +13,6 @@ export async function searchPage(client: SupabaseClient<Database>, q: string, f:
     q,
     category_id: f.categoryId ?? undefined,
     has_reminder: f.hasReminder,
-    done_only: f.doneOnly,
     limit: SEARCH_PAGE_SIZE,
     offset,
   });

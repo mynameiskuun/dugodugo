@@ -53,8 +53,6 @@ beforeAll(async () => {
   }));
   const ins = await admin.from('items').insert(rows);
   if (ins.error) throw ins.error;
-  const done = await admin.from('items').update({ is_done: true, done_at: new Date().toISOString() }).eq('user_id', me.id).eq('title', '소금빵 34');
-  if (done.error) throw done.error;
   // 내가 소유한 공유 노트 (필터를 켜면 빠져야 함)
   const note = await me.client.from('notes').insert({ owner_id: me.id, title: '소금빵 지도', memo: '' });
   if (note.error) throw note.error;
@@ -84,8 +82,7 @@ describe('searchPage → RPC search (실제 Supabase)', () => {
     expect(r.map((x) => x.title)).toEqual(['소금빵 02', '소금빵 01', '소금빵 00']);
   });
 
-  it('SEARCH-03: 완료만 → 1개, 알림 있음 → 0개 (노트 제외)', async () => {
-    expect((await searchPage(me.client, '소금빵', { ...NO_FILTERS, doneOnly: true }, 0)).map((x) => x.title)).toEqual(['소금빵 34']);
+  it('SEARCH-03: 알림 있음 → 0개 (노트 제외)', async () => {
     expect(await searchPage(me.client, '소금빵', { ...NO_FILTERS, hasReminder: true }, 0)).toEqual([]);
   });
 

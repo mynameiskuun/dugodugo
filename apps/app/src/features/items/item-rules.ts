@@ -1,4 +1,4 @@
-/** ITEM-01/02, RECORD-01 규칙. 서버 check 제약(8장 items)·트리거(items_normalize_title)와 같은 기준. */
+/** ITEM-01/02 규칙. 서버 check 제약(8장 items)·트리거(items_normalize_title)와 같은 기준. */
 
 export const TITLE_MAX = 60;
 export const MEMO_MAX = 500;
@@ -32,15 +32,3 @@ export const ITEM_ERROR: Record<'title_too_long' | 'memo_too_long', string> = {
   title_too_long: `제목은 ${TITLE_MAX}자까지 입력할 수 있어요`,
   memo_too_long: `메모는 ${MEMO_MAX}자까지 입력할 수 있어요`,
 };
-
-const VISIT_CATEGORIES = new Set(['여행', '데이트', '맛집']);
-
-/** RECORD-01: 여행·데이트·맛집 = 가봤어요, 그 외(미분류 포함) = 해봤어요 */
-export function doneLabel(categoryName: string | null | undefined): '가봤어요' | '해봤어요' {
-  return categoryName && VISIT_CATEGORIES.has(categoryName) ? '가봤어요' : '해봤어요';
-}
-
-/** RECORD-01: 완료 시 누른 시각 기록, 다시 누르면 취소(날짜도 지움) */
-export function toggleDone(item: { is_done: boolean }, now: Date): { is_done: boolean; done_at: string | null } {
-  return item.is_done ? { is_done: false, done_at: null } : { is_done: true, done_at: now.toISOString() };
-}

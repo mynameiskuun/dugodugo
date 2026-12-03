@@ -35,8 +35,6 @@ const item = (id: string, url: string | null, ms: number, over: Partial<Item> = 
   title: null,
   category_id: null,
   memo: null,
-  is_done: false,
-  done_at: null,
   status: 'pending',
   created_at: at(ms),
   og_image_url: null,

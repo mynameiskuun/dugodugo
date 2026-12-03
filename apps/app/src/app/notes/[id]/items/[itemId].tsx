@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -11,13 +12,14 @@ import { formatDate } from '@/features/items/format-date';
 import { platformLabel } from '@/features/items/platform-label';
 import { Avatar } from '@/features/notes/components/avatar';
 import { canDeleteComment, checkComment, COMMENT_MAX, NOTE_ERROR, type NoteError } from '@/features/notes/note-rules';
-import { useComments, useNote, useNoteAction, useNoteItems } from '@/features/notes/notes-api';
+import { useComments, useNote, useNoteAction, useNoteItems, useNoteShotUris } from '@/features/notes/notes-api';
 import { addComment, deleteComment, setLike } from '@/features/notes/notes-request';
 import { useNoteRealtime } from '@/features/notes/use-note-realtime';
+import { useShotViewer } from '@/features/shots/components/shot-viewer';
 import { useTheme } from '@/hooks/use-theme';
 import { supabase } from '@/lib/supabase/client';
 
-/** 노트 항목: 원본 열기, NOTE-06 좋아요·댓글(1~300자, 본인 또는 소유자만 삭제), 실시간 */
+/** 노트 항목: 스크린샷(누르면 크게 보기, 2026-12-03), 원본 열기, NOTE-06 좋아요·댓글(1~300자, 본인 또는 소유자만 삭제), 실시간 */
 export default function NoteItemScreen() {
   const theme = useTheme();
   const { id, itemId } = useLocalSearchParams<{ id: string; itemId: string }>();
@@ -32,6 +34,9 @@ export default function NoteItemScreen() {
   useNoteRealtime(id, userId);
 
   const item = items.data?.find((i) => i.id === itemId);
+  const shots = item?.shots ?? [];
+  const shotUris = useNoteShotUris(shots.map((s) => s.storage_path));
+  const viewer = useShotViewer(shots.map((s) => ({ id: s.id, uri: shotUris[s.storage_path] })));
   const myRole = note.data?.members.find((m) => m.user_id === userId)?.role;
   if (items.isLoading || note.isLoading) return <ThemedView style={styles.center}><ActivityIndicator /></ThemedView>;
   if (!item || !userId || !myRole) {
@@ -59,6 +64,22 @@ export default function NoteItemScreen() {
         <ThemedText type="small" themeColor="textSecondary">
           {[item.category_name, platformLabel(item.platform)].filter(Boolean).join(' · ')}
         </ThemedText>
+        {shots.length ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shots}>
+            {shots.map((s, i) => (
+              <Pressable
+                key={s.id}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`스크린샷 ${i + 1}/${shots.length} 크게 보기`}
+                onPress={() => viewer.open(i)}
+                style={[styles.shot, { backgroundColor: theme.backgroundElement }]}>
+                {shotUris[s.storage_path] ? (
+                  <Image source={{ uri: shotUris[s.storage_path] }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
+                ) : null}
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : null}
         <View style={styles.row}>
           {item.url && /^https?:\/\//i.test(item.url) ? (
             // 다른 멤버가 넣은 링크 — http(s)만 연다 (서버 제약 note_items_url_http와 같은 규칙)
@@ -119,6 +140,7 @@ export default function NoteItemScreen() {
           </ThemedText>
         ) : null}
       </ScrollView>
+      {viewer.element}
     </ThemedView>
   );
 }
@@ -130,6 +152,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   button: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: Spacing.two },
   liked: { color: '#E5484D' },
+  shots: { gap: Spacing.two },
+  shot: { width: 120, height: 160, borderRadius: 10, overflow: 'hidden' },
   comment: { flexDirection: 'row', gap: Spacing.two, padding: Spacing.three, borderRadius: 12, alignItems: 'flex-start' },
   flex: { flex: 1 },
   input: { flex: 1, minHeight: 44, borderRadius: 10, padding: Spacing.three, fontSize: 15 },

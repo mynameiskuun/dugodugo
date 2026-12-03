@@ -9,7 +9,7 @@ import { SEARCH_PAGE_SIZE, type SearchFilters } from './search-rules';
 /** q가 null이면 요청하지 않는다 (SEARCH-01 1글자 이상) */
 export function useSearch(userId: string | undefined, q: string | null, f: SearchFilters) {
   return useInfiniteQuery({
-    queryKey: ['search', userId, q, f.categoryId, f.hasReminder, f.doneOnly],
+    queryKey: ['search', userId, q, f.categoryId, f.hasReminder],
     enabled: !!userId && q !== null,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => searchPage(supabase, q!, f, pageParam),

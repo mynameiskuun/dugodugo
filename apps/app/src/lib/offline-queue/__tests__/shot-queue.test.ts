@@ -127,8 +127,6 @@ describe('SHOT-01 화면 반영 (applyShotOps)', () => {
       title: '제목',
       category_id: null,
       memo: null,
-      is_done: false,
-      done_at: null,
       status: 'ready' as const,
       created_at: AT,
       og_image_url: null,

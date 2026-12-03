@@ -12,7 +12,7 @@ jest.mock('expo-router', () => ({ Link: ({ children }: { children: React.ReactNo
 
 const NOW = new Date('2026-12-22T12:00:00.000Z');
 const item = (id: string, title: string, daysAgo: number) =>
-  ({ id, title, status: 'ready', is_done: false, last_viewed_at: new Date(NOW.getTime() - daysAgo * 86_400_000).toISOString() }) as Item;
+  ({ id, title, status: 'ready', last_viewed_at: new Date(NOW.getTime() - daysAgo * 86_400_000).toISOString() }) as unknown as Item;
 
 describe('RESURF-01 카드', () => {
   it('제목·"N일 동안 안 봤어요"를 보여 준다', async () => {

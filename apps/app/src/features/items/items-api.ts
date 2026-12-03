@@ -15,7 +15,6 @@ import { supabase } from '@/lib/supabase/client';
 
 import { categoriesCacheKey, parseCachedCategories } from './category-cache';
 import { sendOp } from './item-remote';
-import { toggleDone } from './item-rules';
 import { ITEM_COLUMNS, type Category, type Item, type ItemCreate, type ItemPatch, type LinkPatch, type MetaPatch } from './types';
 
 const itemsKey = (userId: string | undefined) => ['items', userId] as const;
@@ -114,9 +113,4 @@ export async function findExistingItem(userId: string, url: string, localItems: 
   const deletingIds = deletingIdsOf(useOfflineQueue.getState().ops, userId);
   const serverRows = await findSavedByUrl(supabase, url);
   return pickDuplicate({ url, serverRows, localItems, deletingIds });
-}
-
-/** RECORD-01 */
-export function toggleItemDone(userId: string, item: Pick<Item, 'id' | 'is_done'>) {
-  return updateItem(userId, item.id, toggleDone(item, new Date()));
 }
