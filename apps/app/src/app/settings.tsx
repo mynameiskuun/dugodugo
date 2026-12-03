@@ -224,6 +224,28 @@ export default function MyPageScreen() {
             </ThemedText>
           ) : null}
         </View>
+
+        <View style={styles.section}>
+          <ThemedText type="smallBold" themeColor="textSecondary">
+            약관·정책
+          </ThemedText>
+          <Link href="/terms" asChild>
+            <Pressable accessibilityRole="link" style={rowStyle}>
+              <ThemedText style={styles.flex}>이용약관</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                ›
+              </ThemedText>
+            </Pressable>
+          </Link>
+          <Link href="/privacy" asChild>
+            <Pressable accessibilityRole="link" style={rowStyle}>
+              <ThemedText style={styles.flex}>개인정보처리방침</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                ›
+              </ThemedText>
+            </Pressable>
+          </Link>
+        </View>
       </ScrollView>
 
       <WelcomeGuide visible={guideOpen} onClose={() => setGuideOpen(false)} />

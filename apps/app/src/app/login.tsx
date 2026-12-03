@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,11 +9,14 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { DevLoginButtons } from '@/features/auth/dev-login-buttons';
 import { signInWithProvider } from '@/features/auth/oauth';
 import { OAUTH_PROVIDERS, type OAuthProvider } from '@/features/auth/oauth-types';
+import { useTheme } from '@/hooks/use-theme';
 
 /** S-ONB 로그인 (AUTH-01) */
 export default function LoginScreen() {
   const [pending, setPending] = useState<OAuthProvider | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const theme = useTheme();
+  const linkStyle = StyleSheet.flatten([styles.legalLink, { color: theme.link }]);
 
   async function onPress(provider: OAuthProvider) {
     setPending(provider);
@@ -59,6 +63,17 @@ export default function LoginScreen() {
             </ThemedText>
           )}
           <DevLoginButtons />
+          <ThemedText type="small" themeColor="textSecondary" style={styles.consent}>
+            로그인하면{' '}
+            <Link href="/terms" style={linkStyle}>
+              이용약관
+            </Link>
+            과{' '}
+            <Link href="/privacy" style={linkStyle}>
+              개인정보처리방침
+            </Link>
+            에 동의하게 돼요.
+          </ThemedText>
         </View>
       </SafeAreaView>
     </ThemedView>
@@ -86,4 +101,6 @@ const styles = StyleSheet.create({
     borderColor: '#D0D0D0',
   },
   error: { color: '#E5484D', textAlign: 'center' },
+  consent: { textAlign: 'center' },
+  legalLink: { textDecorationLine: 'underline' },
 });

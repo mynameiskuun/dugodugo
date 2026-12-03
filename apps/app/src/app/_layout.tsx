@@ -97,6 +97,9 @@ function AuthGatedStack() {
       <Stack.Screen name="share" />
       {/* NOTE-02 초대 링크도 로그아웃 상태에서 열린다 — 화면 안에서 보관 후 로그인으로 */}
       <Stack.Screen name="invite/[token]" />
+      {/* 개인정보처리방침·이용약관: 로그인 전에도 열려야 한다(OAuth 콘솔에 넣는 공개 URL) */}
+      <Stack.Screen name="privacy" options={{ headerShown: true, title: '개인정보처리방침' }} />
+      <Stack.Screen name="terms" options={{ headerShown: true, title: '이용약관' }} />
     </Stack>
   );
 }
