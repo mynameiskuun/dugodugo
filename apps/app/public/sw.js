@@ -45,6 +45,10 @@ const DYNAMIC = [
   [/^\/items\/[^/]+\/edit\/?$/, '/items/[id]/edit'],
   [/^\/items\/[^/]+\/input\/?$/, '/items/[id]/input'],
   [/^\/items\/[^/]+\/?$/, '/items/[id]'],
+  [/^\/notes\/[^/]+\/items\/[^/]+\/?$/, '/notes/[id]/items/[itemId]'],
+  [/^\/notes\/[^/]+\/members\/?$/, '/notes/[id]/members'],
+  [/^\/notes\/[^/]+\/?$/, '/notes/[id]'],
+  [/^\/invite\/[^/]+\/?$/, '/invite/[token]'],
 ];
 
 function shellKey(pathname) {
