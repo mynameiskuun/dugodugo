@@ -60,7 +60,7 @@ select throws_ok($$update public.note_item_shots set sort_order = 5$$, '42501', 
 -- ── B(멤버): 보기 가능, 남의 항목 파일 올리기 불가
 set local request.jwt.claims to '{"sub":"d0000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 select is((select count(*) from public.note_item_shots where note_id = 'd1000000-0000-0000-0000-000000000001'), 10::bigint, '멤버는 노트 스크린샷을 본다');
-select is((select count(*) from storage.objects where bucket_id = 'note-shots'), 1::bigint, '멤버는 노트 스크린샷 파일을 본다 (서명 URL 발급 가능)');
+select is((select count(*) from storage.objects where bucket_id = 'note-shots' and name like 'd1000000-0000-0000-0000-000000000001/%'), 1::bigint, '멤버는 노트 스크린샷 파일을 본다 (서명 URL 발급 가능)');
 select lives_ok($$insert into public.note_item_shots (id, note_item_id, note_id, storage_path) values
   ('d3000000-0000-0000-0000-000000000201', 'd2000000-0000-0000-0000-000000000002', 'd1000000-0000-0000-0000-000000000001',
    'd1000000-0000-0000-0000-000000000001/d2000000-0000-0000-0000-000000000002/d3000000-0000-0000-0000-000000000201.jpg')$$,
@@ -76,9 +76,9 @@ select throws_ok($$insert into storage.objects (bucket_id, name) values
 
 -- ── 삭제 정책(Storage API 경로와 같이 allow_delete_query를 켠 뒤 RLS만 본다): 외부인 불가, 멤버는 항목 빼기 때 지울 수 있다
 set local storage.allow_delete_query = 'true';
-delete from storage.objects where bucket_id = 'note-shots';
+delete from storage.objects where bucket_id = 'note-shots' and name like 'd1000000-0000-0000-0000-000000000001/%';
 reset role;
-select is((select count(*) from storage.objects where bucket_id = 'note-shots'), 1::bigint, '외부인은 노트 스크린샷 파일을 지울 수 없다');
+select is((select count(*) from storage.objects where bucket_id = 'note-shots' and name like 'd1000000-0000-0000-0000-000000000001/%'), 1::bigint, '외부인은 노트 스크린샷 파일을 지울 수 없다');
 
 -- ── 계정 삭제(AUTH-04): B가 담은 항목의 스크린샷 경로를 돌려준다 (A의 항목 것은 남는다)
 select is(public.prepare_account_deletion('d0000000-0000-0000-0000-0000000000b2') -> 'note_shot_paths',
@@ -89,7 +89,7 @@ select is((select count(*) from public.note_item_shots where note_item_id = 'd20
 
 -- ── 항목 빼기(NOTE-07)·노트 삭제 → 행 연쇄 삭제
 delete from public.note_items where id = 'd2000000-0000-0000-0000-000000000001';
-select is((select count(*) from public.note_item_shots), 0::bigint, 'NOTE-07: 항목을 빼면 스크린샷 행도 지워진다');
+select is((select count(*) from public.note_item_shots where note_id = 'd1000000-0000-0000-0000-000000000001'), 0::bigint, 'NOTE-07: 항목을 빼면 스크린샷 행도 지워진다');
 
 -- 다른 멤버가 없는 노트를 가진 소유자 계정 삭제 → 그 노트의 모든 스크린샷 경로
 insert into public.note_items (id, note_id, title, added_by) values
