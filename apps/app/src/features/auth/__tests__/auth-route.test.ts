@@ -1,4 +1,11 @@
-import { authTransitionTarget, profileStateFrom, resolveAuthRoute, type AuthRoute, type SettledRoute } from '../auth-route';
+import {
+  authTransitionTarget,
+  initialRouteTarget,
+  profileStateFrom,
+  resolveAuthRoute,
+  type AuthRoute,
+  type SettledRoute,
+} from '../auth-route';
 
 describe('AUTH-02 profileStateFrom — 프로필 조회 결과 해석', () => {
   it('조회 전·조회 중(data undefined, 오류 없음) → unknown', () => {
@@ -93,5 +100,58 @@ describe('AUTH-01·02 로그인 상태가 바뀐 순간의 목적지 (authTransi
     expect(run(['loading', 'app', 'loading', 'app'])).toEqual([]);
     expect(run(['loading', 'app', 'error'])).toEqual([]);
     expect(run(['loading', 'error', 'app'])).toEqual([]);
+  });
+});
+
+/**
+ * 페이지를 처음 열어 처음 확정될 때(웹 OAuth 복귀는 항상 새 페이지 로드). 기대값: AUTH-02(신규 가입은 프로필 입력, 기존 사용자는 보관함),
+ * AUTH-03 웹 대응·NOTE-02(공유 수신·초대 링크는 로그인 전에도 그 화면), 약관은 공개 URL.
+ * 2026-12-03 발견: 신규 가입자가 OAuth로 돌아오면 `/`가 막혀 내용 없는 /share에 갇혔다.
+ */
+describe('AUTH-01·02 처음 열 때 지금 주소가 열 수 없는 곳이면 그 상태의 첫 화면 (initialRouteTarget)', () => {
+  const at = (pathname: string, hasShare = false) => ({ pathname, hasShare });
+
+  it('신규 가입자가 OAuth로 돌아옴(`/`) → 프로필 입력', () => {
+    expect(initialRouteTarget('onboarding', at('/'))).toBe('/onboarding/profile');
+  });
+
+  it('신규 가입자가 라우터가 고른 내용 없는 /share에 있으면 → 프로필 입력', () => {
+    expect(initialRouteTarget('onboarding', at('/share'))).toBe('/onboarding/profile');
+  });
+
+  it('로그아웃 상태로 `/`·보호된 화면·내용 없는 /share → 로그인 화면', () => {
+    expect(initialRouteTarget('login', at('/'))).toBe('/login');
+    expect(initialRouteTarget('login', at('/items/abc'))).toBe('/login');
+    expect(initialRouteTarget('login', at('/onboarding/profile'))).toBe('/login');
+    expect(initialRouteTarget('login', at('/share'))).toBe('/login');
+  });
+
+  it('기존 사용자가 OAuth로 돌아옴(`/`)·딥링크 → 그대로', () => {
+    expect(initialRouteTarget('app', at('/'))).toBeNull();
+    expect(initialRouteTarget('app', at('/items/abc'))).toBeNull();
+    expect(initialRouteTarget('app', at('/notes/n1'))).toBeNull();
+  });
+
+  it('기존 사용자가 로그인·프로필 입력 주소로 들어오면 → 보관함', () => {
+    expect(initialRouteTarget('app', at('/login'))).toBe('/');
+    expect(initialRouteTarget('app', at('/onboarding/profile'))).toBe('/');
+  });
+
+  it('이미 그 상태의 첫 화면이면 옮기지 않는다', () => {
+    expect(initialRouteTarget('login', at('/login'))).toBeNull();
+    expect(initialRouteTarget('onboarding', at('/onboarding/profile'))).toBeNull();
+  });
+
+  it('공유 내용이 있는 /share, 초대 링크, 약관은 어느 상태에서도 그대로 (딥링크 유지)', () => {
+    for (const route of ['login', 'onboarding', 'app'] as const) {
+      expect(initialRouteTarget(route, at('/share', true))).toBeNull();
+      expect(initialRouteTarget(route, at('/invite/tok123'))).toBeNull();
+      expect(initialRouteTarget(route, at('/privacy'))).toBeNull();
+      expect(initialRouteTarget(route, at('/terms'))).toBeNull();
+    }
+  });
+
+  it('오류 화면(프로필 조회 실패)에서는 옮기지 않는다', () => {
+    expect(initialRouteTarget('error', at('/'))).toBeNull();
   });
 });
