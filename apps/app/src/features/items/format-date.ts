@@ -1,5 +1,5 @@
 /**
- * 날짜 표시 (RECORD-01 완료 날짜, 저장 날짜). 사용자 시간대(profiles.timezone, PRD 11장 "시간대") 기준 YYYY.MM.DD.
+ * 날짜 표시 (저장 날짜, 알림 시각 등). 사용자 시간대(profiles.timezone, PRD 11장 "시간대") 기준 YYYY.MM.DD.
  * 시간대를 안 주면 기기 시간대.
  */
 export function formatDate(iso: string, timeZone?: string): string {

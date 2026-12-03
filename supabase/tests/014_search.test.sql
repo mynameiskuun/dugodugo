@@ -1,11 +1,11 @@
 -- M6 검색 RPC search (PRD 7.11)
 -- SEARCH-01 "내 아이템의 제목·카테고리명·메모·ocr_text, 내가 멤버인 공유 노트의 노트 제목·노트 메모·항목 제목·댓글. 대소문자 무시, 부분 일치. 1글자 이상"
--- SEARCH-02 "우선순위: 제목 > 카테고리 > 메모 > OCR", SEARCH-03 "필터: 카테고리, 알림 있음, 완료만. 알림·완료 필터를 켜면 공유 노트 결과는 제외"
+-- SEARCH-02 "우선순위: 제목 > 카테고리 > 메모 > OCR", SEARCH-03 "필터: 카테고리, 알림 있음. 알림 필터를 켜면 공유 노트 결과는 제외" (완료만 필터는 RECORD-01과 함께 삭제, 2026-12-03)
 -- ITEM-02 "pending 아이템은 검색 결과에서 제외", RULE-02·04 (서버 메타데이터·oEmbed 텍스트는 검색 대상 아님)
 -- 정렬(2026-12-01 결정): 일치 우선순위 → 최근 생성순. 카테고리 필터를 켜도 노트 결과 제외(M6 결정)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(33);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-0000-0000-0000000000e1', 'search-a@test.local'),
@@ -18,16 +18,15 @@ select id as food from public.categories
   where user_id = 'aaaaaaaa-0000-0000-0000-0000000000e1' and name = '맛집' \gset
 
 -- ── A의 아이템 (만든 시각을 달리해 최근순을 확인)
-insert into public.items (id, user_id, url, platform, title, memo, ocr_text, category_id, is_done, og_title_suggestion, created_at) values
-  ('e1000000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000e1', null, null, '성수 소금빵 카페', '빵지순례 코스', null, :'food', false, null, now() - interval '1 day'),
-  ('e1000000-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-0000000000e1', null, null, '제주 여행', '소금빵 맛집 메모', null, null, false, null, now() - interval '2 days'),
-  ('e1000000-0000-0000-0000-000000000003', 'aaaaaaaa-0000-0000-0000-0000000000e1', null, null, '영수증 스크린샷', null, '소금빵 2개 6,000원', null, false, null, now() - interval '3 days'),
-  ('e1000000-0000-0000-0000-000000000004', 'aaaaaaaa-0000-0000-0000-0000000000e1', null, null, '할인 100% 이벤트', null, null, null, false, null, now() - interval '4 days'),
-  ('e1000000-0000-0000-0000-000000000005', 'aaaaaaaa-0000-0000-0000-0000000000e1', 'https://youtu.be/s', 'youtube', 'YouTube 브이로그', null, null, null, false, '소금빵 og 제목', now() - interval '5 days'),
-  ('e1000000-0000-0000-0000-000000000006', 'aaaaaaaa-0000-0000-0000-0000000000e1', null, null, null, '소금빵 pending 메모', null, null, false, null, now() - interval '6 hours'),
-  ('e1000000-0000-0000-0000-000000000007', 'aaaaaaaa-0000-0000-0000-0000000000e1', null, null, '흑임자 라떼', null, null, :'food', false, null, now() - interval '7 days'),
-  ('e1000000-0000-0000-0000-000000000008', 'aaaaaaaa-0000-0000-0000-0000000000e1', null, null, '소금빵 예약', null, null, null, false, null, now() - interval '8 days');
-update public.items set is_done = true, done_at = now() where id = 'e1000000-0000-0000-0000-000000000007';
+insert into public.items (id, user_id, url, platform, title, memo, ocr_text, category_id, og_title_suggestion, created_at) values
+  ('e1000000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000e1', null, null, '성수 소금빵 카페', '빵지순례 코스', null, :'food', null, now() - interval '1 day'),
+  ('e1000000-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-0000000000e1', null, null, '제주 여행', '소금빵 맛집 메모', null, null, null, now() - interval '2 days'),
+  ('e1000000-0000-0000-0000-000000000003', 'aaaaaaaa-0000-0000-0000-0000000000e1', null, null, '영수증 스크린샷', null, '소금빵 2개 6,000원', null, null, now() - interval '3 days'),
+  ('e1000000-0000-0000-0000-000000000004', 'aaaaaaaa-0000-0000-0000-0000000000e1', null, null, '할인 100% 이벤트', null, null, null, null, now() - interval '4 days'),
+  ('e1000000-0000-0000-0000-000000000005', 'aaaaaaaa-0000-0000-0000-0000000000e1', 'https://youtu.be/s', 'youtube', 'YouTube 브이로그', null, null, null, '소금빵 og 제목', now() - interval '5 days'),
+  ('e1000000-0000-0000-0000-000000000006', 'aaaaaaaa-0000-0000-0000-0000000000e1', null, null, null, '소금빵 pending 메모', null, null, null, now() - interval '6 hours'),
+  ('e1000000-0000-0000-0000-000000000007', 'aaaaaaaa-0000-0000-0000-0000000000e1', null, null, '흑임자 라떼', null, null, :'food', null, now() - interval '7 days'),
+  ('e1000000-0000-0000-0000-000000000008', 'aaaaaaaa-0000-0000-0000-0000000000e1', null, null, '소금빵 예약', null, null, null, null, now() - interval '8 days');
 insert into public.reminders (item_id, user_id, type, every_days, next_fire_at) values
   ('e1000000-0000-0000-0000-000000000008', 'aaaaaaaa-0000-0000-0000-0000000000e1', 'repeat', 7, now() + interval '7 days');
 -- B의 아이템
@@ -103,10 +102,8 @@ select results_eq(format($$select title from public.search('소금빵', category
   'SEARCH-03: 카테고리 필터 — 그 카테고리 아이템만, 노트 결과 제외');
 select results_eq($$select title from public.search('소금빵', has_reminder => true)$$, $$values ('소금빵 예약'::text)$$,
   'SEARCH-03: 알림 있음 — 알림이 켜진 아이템만, 노트 결과 제외');
-select results_eq($$select title from public.search('라떼', done_only => true)$$, $$values ('흑임자 라떼'::text)$$,
-  'SEARCH-03: 완료만');
-select is_empty($$select 1 from public.search('소금빵', done_only => true)$$,
-  'SEARCH-03: 완료만 — 완료 아닌 아이템과 노트 결과는 나오지 않는다');
+select throws_ok($$select public.search('라떼', done_only => true)$$, '42883', null,
+  'SEARCH-03: 완료만 필터는 삭제됐다 (RECORD-01 삭제와 함께)');
 
 -- ── 페이지 나누기
 select results_eq($$select title from public.search('소금빵', "limit" => 2)$$,
@@ -124,7 +121,7 @@ select results_eq(
 
 -- ── 권한
 reset role;
-select ok(not has_function_privilege('anon', 'public.search(text, uuid, boolean, boolean, int, int)', 'execute'),
+select ok(not has_function_privilege('anon', 'public.search(text, uuid, boolean, int, int)', 'execute'),
   'GRANT: anon은 검색 RPC를 실행할 수 없다');
 
 -- ── 리뷰 보강: 같은 아이템 안의 우선순위, 알림 상태, 삭제, 동률 쪽 나누기, 인자 경계, invoker
@@ -172,7 +169,7 @@ select results_eq($$select id from public.search('동률', "limit" => 5, "offset
   $$select id from public.search('동률', "limit" => 5, "offset" => 0)$$, 'SEARCH-01 페이지 경계: 음수 offset은 0으로');
 
 reset role;
-select is((select prosecdef from pg_proc where oid = 'public.search(text, uuid, boolean, boolean, int, int)'::regprocedure), false,
+select is((select prosecdef from pg_proc where oid = 'public.search(text, uuid, boolean, int, int)'::regprocedure), false,
   'RLS: 검색 RPC는 security invoker (호출자 RLS 적용)');
 
 select * from finish();

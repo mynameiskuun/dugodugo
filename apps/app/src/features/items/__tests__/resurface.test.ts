@@ -1,14 +1,13 @@
 /**
- * RESURF-01 기대값(PRD 7.10): "조건: 미완료, pending 아님, last_viewed_at이 21일 이상 전. 최대 3개, 오래 안 본 순.
- * 카테고리 '전체'·상태 '전체'일 때만 표시"
+ * RESURF-01 기대값(PRD 7.10): "조건: pending 아님, last_viewed_at이 21일 이상 전. 최대 3개, 오래 안 본 순.
+ * 카테고리 '전체'일 때만 표시" (미완료 조건·상태 필터는 RECORD-01 삭제와 함께 없어짐, 2026-12-03)
  */
 import { daysUnseen, resurfaceItems, showResurface } from '../resurface';
 
 const NOW = new Date('2026-12-22T12:00:00.000Z');
 const ago = (days: number, extraMs = 0) => new Date(NOW.getTime() - days * 86_400_000 - extraMs).toISOString();
-const item = (id: string, over: Partial<{ is_done: boolean; status: 'ready' | 'pending'; last_viewed_at: string | null }> = {}) => ({
+const item = (id: string, over: Partial<{ status: 'ready' | 'pending'; last_viewed_at: string | null }> = {}) => ({
   id,
-  is_done: false,
   status: 'ready' as const,
   last_viewed_at: ago(30),
   ...over,
@@ -20,9 +19,9 @@ describe('RESURF-01 다시 볼 때가 됐어요', () => {
     expect(r.map((i) => i.id)).toEqual(['d21']);
   });
 
-  it('완료한 항목·제목 없는(pending) 항목·본 시각이 없는(기기에만 있는) 항목은 제외', () => {
+  it('제목 없는(pending) 항목·본 시각이 없는(기기에만 있는) 항목은 제외', () => {
     const r = resurfaceItems(
-      [item('done', { is_done: true }), item('pending', { status: 'pending' }), item('local', { last_viewed_at: null }), item('ok')],
+      [item('pending', { status: 'pending' }), item('local', { last_viewed_at: null }), item('ok')],
       NOW,
     );
     expect(r.map((i) => i.id)).toEqual(['ok']);
@@ -41,10 +40,8 @@ describe('RESURF-01 다시 볼 때가 됐어요', () => {
     expect(daysUnseen(ago(20, 23 * 3_600_000), NOW)).toBe(20);
   });
 
-  it('카테고리 "전체"·상태 "전체"일 때만 보인다', () => {
-    expect(showResurface('all', 'all')).toBe(true);
-    expect(showResurface('all', 'todo')).toBe(false);
-    expect(showResurface('all', 'done')).toBe(false);
-    expect(showResurface('cat-1', 'all')).toBe(false);
+  it('카테고리 "전체"일 때만 보인다', () => {
+    expect(showResurface('all')).toBe(true);
+    expect(showResurface('cat-1')).toBe(false);
   });
 });

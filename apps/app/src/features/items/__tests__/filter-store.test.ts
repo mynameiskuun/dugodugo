@@ -16,26 +16,25 @@ function memoryStorage(): StateStorage & { data: Map<string, string> } {
 }
 
 describe('CAT-03 홈 필터 선택 유지', () => {
-  it('처음에는 전체 / 전체', () => {
+  it('처음에는 전체', () => {
     const store = createHomeFilterStore(memoryStorage());
-    expect(store.getState()).toMatchObject({ category: 'all', status: 'all' });
+    expect(store.getState()).toMatchObject({ category: 'all' });
   });
 
-  it('선택한 카테고리·상태가 재실행(새 스토어) 후에도 복원된다', async () => {
+  it('선택한 카테고리가 재실행(새 스토어) 후에도 복원된다', async () => {
     const storage = memoryStorage();
     const first = createHomeFilterStore(storage);
     first.getState().setCategory('c-travel');
-    first.getState().setStatus('done');
 
     const reopened = createHomeFilterStore(storage);
     await reopened.persist.rehydrate();
-    expect(reopened.getState()).toMatchObject({ category: 'c-travel', status: 'done' });
+    expect(reopened.getState()).toMatchObject({ category: 'c-travel' });
   });
 
   it('저장값에는 선택 상태만 들어간다 (함수·다른 상태는 저장하지 않음)', () => {
     const storage = memoryStorage();
     createHomeFilterStore(storage).getState().setCategory('c-food');
     const saved = JSON.parse([...storage.data.values()][0]);
-    expect(saved.state).toEqual({ category: 'c-food', status: 'all' });
+    expect(saved.state).toEqual({ category: 'c-food' });
   });
 });

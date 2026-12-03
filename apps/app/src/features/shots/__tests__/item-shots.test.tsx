@@ -75,8 +75,6 @@ describe('PREVIEW-05 ① 보관함 카드에 첫 스크린샷 연결', () => {
     title: '제목',
     category_id: null,
     memo: null,
-    is_done: false,
-    done_at: null,
     status: 'ready',
     created_at: '2026-12-01T00:00:00Z',
     og_image_url: 'https://i.ytimg.com/og.jpg',

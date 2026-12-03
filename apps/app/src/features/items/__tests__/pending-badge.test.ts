@@ -39,8 +39,6 @@ describe('ITEM-05 배지 값 (badgeValue)', () => {
       title: null,
       category_id: null,
       memo: null,
-      is_done: false,
-      done_at: null,
       created_at: '2026-12-01T00:00:00Z',
       og_image_url: null,
       og_title_suggestion: null,

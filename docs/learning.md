@@ -422,6 +422,14 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - **안쪽 버튼 vs 바깥 끌기 — Capture**: 두 번 탭을 받는 `Pressable`이 먼저 응답자가 되므로, 바깥의 끌기는 `onMoveShouldSetPanResponderCapture`(캡처 단계)로 움직임이 시작될 때 가져온다. DOM 이벤트의 capture/bubble 단계와 같은 개념.
 - **React Compiler 규칙과 제스처**: PanResponder 콜백에서 읽을 최신 값은 `useState(() => 객체)`에 담아 effect에서 `Object.assign`으로 갱신한다(카테고리 끌기와 같은 방식). `useState`가 준 객체에 직접 대입(`live.start = …`)하면 `react-hooks/immutability`가 막는다 — 안쪽 객체에 복사(`Object.assign(live.start, pan)`)로 바꿨다.
 
+### 기능 삭제 (컬럼 drop · 함수 시그니처 · 예전 대기 작업)
+
+- **기능을 지울 때도 마이그레이션은 "앞으로만"**: 예전 마이그레이션 파일(`m1`·`m2`·`m6`)은 이미 스테이징·운영에 적용된 이력이라 고치지 않는다. 새 파일 `supabase/migrations/20261208000000_remove_done_record.sql`에서 지운다 — Flyway에서 `V1__`을 고치지 않고 `V9__drop_column`을 추가하는 것과 같다.
+- **지우는 순서**: 컬럼을 쓰는 것부터 → 컬럼. 검색 함수(`search`)가 `i.is_done`을 읽으니 함수를 먼저 지우고 다시 만든 뒤, 제약(`items_done_at_consistent`) → 컬럼(`is_done`·`done_at`) 순. SQL 함수 본문은 만들 때 컬럼 참조를 검사하므로 순서가 틀리면 적용 자체가 실패한다.
+- **Postgres 함수는 "이름 + 인자 타입 목록"이 정체**: `search(text, uuid, boolean, boolean, int, int)`에서 인자 하나를 빼면 다른 함수다(Java 메서드 오버로딩처럼). `create or replace`로는 인자 목록을 바꿀 수 없어 `drop function` 후 `create`, 그리고 새 시그니처로 `grant execute`를 다시 해야 한다(지우면 권한도 같이 사라짐). 앱은 이름 붙은 인자(`{ q, category_id, has_reminder }`)로 부르므로 옛·새 함수 모두에 맞는다.
+- **이미 기기에 쌓인 데이터는 옛 모양**: 오프라인 대기열(IndexedDB)에는 업데이트 전에 만든 작업이 그대로 있다. PostgREST는 없는 컬럼을 보내면 `PGRST204`로 거부하고, 우리 분류(`classify`)는 그걸 "다시 보내도 실패" → drop으로 보내 같은 작업의 제목·메모까지 잃는다. 그래서 보내기 직전에 없어진 필드를 뺀다(`apps/app/src/features/items/item-remote.ts` `withoutRemovedColumns`). Spring으로 치면 메시지 큐에 남은 옛 버전 페이로드를 컨슈머에서 호환 처리하는 것.
+- **공유 로컬 DB를 건드리지 않고 마이그레이션 시험**: 다른 작업이 같은 로컬 DB를 쓰는 중이면 컬럼을 지우는 마이그레이션을 바로 적용하기 곤란하다. `begin; <마이그레이션>; <pgTAP 테스트>; rollback;`으로 한 트랜잭션 안에서 적용·검사·되돌림(Postgres는 DDL도 트랜잭션으로 되돌릴 수 있다 — MySQL과 다른 점).
+
 ---
 
 ## 10. 추후 학습 필요
@@ -446,6 +454,7 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 - [ ] Postgres `security definer` 함수의 위험과 안전한 작성법(search_path 고정, 범위 최소화, 권한 revoke) — `20261202110000_shot_ocr_trigger_definer.sql`
 - [ ] Supabase Auth 관리 API와 DB 역할(`supabase_auth_admin`·`authenticated`·`service_role`) — 계정 삭제(AUTH-04) 구현됨(9장 M9-1). 남은 것: 다른 기기 세션 즉시 무효화(토큰 만료 시간·refresh token 폐기), 삭제 감사 로그를 개인정보 없이 남기는 법
 - [ ] 개인정보 삭제 요구와 백업(PITR·일일 백업에 남은 데이터의 보존 기간) — "30일 내 영구 삭제"를 운영에서 지키려면 백업 보존 정책 확인 필요
+- [ ] 무중단 스키마 변경(expand-contract: 새 코드가 옛 컬럼 없이도 돌게 먼저 배포 → 그다음 컬럼 삭제) — RECORD-01 삭제는 마이그레이션이 번들보다 먼저 적용돼 옛 번들이 잠깐 실패할 수 있었다(`docs/web-mvp.md` 2-19). 사용자가 늘면 배포 순서를 둘로 나누는 법
 - [ ] PostgreSQL 트리거·`for update` 행 잠금·동시성(경합 시 10장 제한) — `20261202000000_m5_shots.sql`
 - [ ] Postgres advisory lock(`pg_advisory_xact_lock`)과 행 잠금의 차이, 키 설계(해시 충돌) — `20261203000000_cat02_category_manage.sql` 30개 제한
 - [ ] `pg_trgm` 인덱스·`ILIKE` 성능, `EXPLAIN ANALYZE` — M6 검색 구현됨(`20261204000000_m6_search.sql`, 5,000개 75ms). 남은 것: `EXPLAIN (ANALYZE, BUFFERS)`로 실행 계획 읽기, 사용자당 수만 개일 때 trigram·`pg_bigm` 비교

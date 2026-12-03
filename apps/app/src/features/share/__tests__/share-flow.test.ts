@@ -125,7 +125,7 @@ describe('공유 → 새 아이템 (itemFromShare)', () => {
     const intake = parseShare(reelShare);
     if (intake.kind === 'empty') throw new Error('unreachable');
     const data = itemFromShare(intake);
-    const existing = { ...data, id: 'old', title: '성수 카페', status: 'ready' as const, is_done: false, done_at: null, created_at: '2026-11-30T00:00:00Z', og_image_url: null, og_title_suggestion: null };
+    const existing = { ...data, id: 'old', title: '성수 카페', status: 'ready' as const, created_at: '2026-11-30T00:00:00Z', og_image_url: null, og_title_suggestion: null };
     const op: QueueOp = { opId: 'o1', kind: 'create', id: 'new', userId: 'u', at: '2026-12-01T00:00:00Z', data: { id: 'new', ...data } };
     const items = applyOps([existing], [op], 'u');
     expect(items.map((i) => [i.id, i.url, i.status])).toEqual([
