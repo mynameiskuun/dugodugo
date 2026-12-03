@@ -388,6 +388,7 @@ _layout.tsx useAuthTransitionRedirect: 'loading'은 건너뛰고 "마지막 확�
 ### 운영 배포 준비 (배포 스위치·운영 CI·약관 화면)
 
 - **브랜치 = 환경**: `dev` → 스테이징, `main` → 운영. Vercel은 `vercel.json`의 `ignoreCommand`(`scripts/vercel-ignore-build.sh`)가 브랜치 이름을 보고 빌드 여부를 정하고, 환경변수는 Vercel의 Preview(dev)·Production(main) 칸에서 따로 들어간다. Spring의 `application-staging.yml`·`application-prod.yml` 프로필을 배포 플랫폼이 골라 주는 것과 같다.
+- **프로젝트 2개 = 각자 자기 Production만** (2026-12-03 수정): 한 저장소에 Vercel 프로젝트 둘(dugodugo-dev·dugodugo-prod)을 붙이면 push 한 번에 **두 프로젝트가 모두** 빌드를 시도한다. 그래서 배포 스위치를 브랜치 이름 목록이 아니라 "이 배포가 이 프로젝트의 Production인가"(`VERCEL_ENV`)로 정하고, 어느 브랜치가 Production인지는 프로젝트마다 Branch Tracking(Settings → Environments → Production)에서 정한다. Spring으로 치면 같은 jar를 두 서버에 배포하되 각 서버의 `spring.profiles.active`가 자기 프로필만 켜는 것.
 - **안전장치는 "값이 없으면 실패"**: 운영 값을 넣기 전에 main을 켜 둬도, 빌드 첫 단계(`apps/app/scripts/check-web-env.mjs`)가 Supabase 주소·키가 없으면 빌드를 멈춘다 — 잘못된 배포 대신 실패한 빌드가 남는다.
 - **GitHub Environment 승인**: `.github/workflows/ci.yml`의 `prod-db` job에 `environment: production`을 걸면, 그 Environment의 secrets를 쓰고 **Required reviewers가 승인해야** job이 시작된다. 운영 DB 마이그레이션 앞에 사람 확인 한 번 — Jenkins 파이프라인의 `input` 단계와 같다.
 - **로그인 없이 여는 화면**: Expo Router의 `Stack.Protected` 밖에 둔 화면(`share`, `invite/[token]`, `privacy`, `terms` — `src/app/_layout.tsx`)은 로그인 상태와 상관없이 열린다. Spring Security의 `permitAll()` 경로와 같다. 로그인 상태가 바뀔 때만 화면을 옮기므로(`authTransitionTarget`, 첫 확정은 이동 없음) 주소로 바로 들어와도 그대로 보인다.

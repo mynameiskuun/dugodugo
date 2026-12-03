@@ -24,10 +24,12 @@
 | 브랜치 | CI | Vercel | Supabase | 로그인 |
 | --- | --- | --- | --- | --- |
 | 기능 브랜치 | PR에서 실행 | 빌드 건너뜀 | 로컬(`pnpm db:start`) | 개발용 테스트 계정 |
-| **dev** | push·PR에서 실행 + **스테이징 마이그레이션 자동 적용** | **스테이징 배포** `https://<project>-git-dev-<team>.vercel.app` | **스테이징** | 실제 카카오·Google |
-| main | push·PR에서 실행 + **운영 마이그레이션(승인 후)** | **운영 배포**(Production 환경변수가 없으면 빌드가 멈춤) | 운영 | 실제 카카오·Google(운영 앱) |
+| **dev** | push·PR에서 실행 + **스테이징 마이그레이션 자동 적용** | Vercel 프로젝트 **dugodugo-dev**의 Production 배포 (`https://dugodugo-dev.vercel.app` 등, Domains에 표시된 값) | **스테이징** | 실제 카카오·Google |
+| main | push·PR에서 실행 + **운영 마이그레이션(승인 후)** | Vercel 프로젝트 **dugodugo-prod**의 Production 배포(Production 환경변수가 없으면 빌드가 멈춤) | 운영 | 실제 카카오·Google(운영 앱) |
 
-- 배포 대상 브랜치는 `scripts/vercel-ignore-build.sh`의 `DEPLOY_BRANCHES` 한 곳에서 정한다(`dev main`). 운영 설정은 **`docs/deploy-production.md`**.
+- **Vercel 프로젝트 2개가 같은 저장소를 본다**(2026-12-03): dugodugo-dev(스테이징)·dugodugo-prod(운영). 각 프로젝트는 **자기 Production 브랜치만** 빌드한다 — `scripts/vercel-ignore-build.sh`가 `VERCEL_ENV=production`일 때만 빌드하고 나머지(다른 프로젝트의 브랜치, 기능 브랜치, PR 미리보기)는 건너뛴다.
+- 어느 브랜치를 빌드할지는 각 프로젝트의 **Settings → Environments → Production → Branch Tracking**에서 정한다: dugodugo-dev = `dev`, dugodugo-prod = `main`. 환경변수도 두 프로젝트 모두 **Production 칸**에만 넣는다.
+- ⚠️ 프로젝트 하나에 두 브랜치를 다 빌드하게 두면(예전 `DEPLOY_BRANCHES="dev main"`) 서로의 브랜치를 엉뚱한 환경변수로 빌드해 실패한다. 운영 설정은 **`docs/deploy-production.md`**.
 - 모든 테스트용 설정값(Vercel 환경변수, Supabase Site URL·Redirect URLs, GitHub secrets)은 **dev**를 기준으로 한다.
 
 ---
@@ -85,14 +87,15 @@ Supabase는 요청한 돌아올 주소(`redirectTo` = 앱 주소)가 **Redirect 
 ## 3. Supabase Auth URL 설정 (대시보드)
 
 Authentication → **URL Configuration**
-- **Site URL**: dev 브랜치 고정 주소 `https://<project>-git-dev-<team>.vercel.app` (Vercel → Deployments → dev 배포의 Domains에 표시된 값 그대로)
-- **Redirect URLs**: `https://<project>-git-dev-<team>.vercel.app/**` — 앱은 로그인 후 `window.location.origin`으로 돌아온다(`features/auth/oauth.web.ts`). 배포는 dev만 하므로 와일드카드는 필요 없다.
+- **Site URL**: dugodugo-dev 프로젝트의 Production 주소 (Vercel → dugodugo-dev → Settings → Domains에 표시된 값 그대로, 예: `https://dugodugo-dev.vercel.app`)
+- **Redirect URLs**: `<위 주소>/**` — 앱은 로그인 후 `window.location.origin`으로 돌아온다(`features/auth/oauth.web.ts`).
+- 예전 주소(`…-git-dev-….vercel.app`, Preview 시절)는 Branch Tracking을 `dev`로 바꾼 뒤 지운다.
 
 ## 4. Vercel 프로젝트 (계정 보유자)
 
-1. [vercel.com](https://vercel.com) → Add New → Project → GitHub 저장소 `moa` Import.
+1. [vercel.com](https://vercel.com) → Add New → Project → GitHub 저장소 `moa` Import. 프로젝트 이름 **`dugodugo-dev`** (운영은 같은 저장소로 `dugodugo-prod`를 하나 더 — `deploy-production.md` 4장).
 2. **Root Directory는 저장소 루트 그대로.** 빌드 설정은 루트 `vercel.json`이 정한다 (설치 `pnpm install --frozen-lockfile`, 빌드 `pnpm --filter @moa/app build:web`, 출력 `apps/app/dist`).
-3. Settings → **Environment Variables** — 환경 **Preview**, 브랜치 **`dev`** 로 지정 ("Preview" 선택 후 Git branch에 `dev` 입력):
+3. Settings → **Environment Variables** — 환경 **Production**만 선택 (이 프로젝트의 Production = dev 브랜치, 4번):
 
    | 이름 | 값 |
    | --- | --- |
@@ -103,11 +106,11 @@ Authentication → **URL Configuration**
 
    - `EXPO_PUBLIC_*`는 번들에 그대로 들어가는 공개 값이다. **secret / service_role 키는 넣지 않는다.**
    - `EXPO_PUBLIC_DEV_LOGIN_PASSWORD`는 넣지 않는다 (개발용 테스트 로그인은 운영 빌드·클라우드 주소에서 어차피 숨겨진다).
-   - **Production에는 스테이징 값을 넣지 않는다.** Production은 운영 값으로만(`docs/deploy-production.md` 4장).
+   - 이 값들은 **dugodugo-dev 프로젝트에만**. 운영 프로젝트(dugodugo-prod)에는 운영 값만(`docs/deploy-production.md` 4장).
    - 빌드 첫 단계(`scripts/check-web-env.mjs`)가 Vercel 빌드에서 위 값을 검사해, **값 누락·http·로컬/사설망 주소·secret 키·개발용 비밀번호**가 있으면 빌드를 멈춘다 (값은 로그에 찍지 않는다).
    - `vercel.json`이 기본 보안 헤더(`nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, 카메라·마이크·위치 권한 차단)를 붙인다.
-4. Settings → Git → **Production Branch는 `main` 그대로** 둔다 (dev는 Preview 환경으로 배포된다).
-5. dev에 push(merge)되면 dev 배포가 갱신된다. 기능 브랜치·main 커밋에는 Vercel 상태가 "Ignored Build Step"으로 표시된다 (실패 아님).
+4. Settings → **Environments → Production → Branch Tracking = `dev`** (예전 메뉴 위치 Settings → Git → Production Branch는 없어졌다).
+5. dev에 push(merge)되면 dev 배포가 갱신된다. 기능 브랜치·main 커밋에는 이 프로젝트에서 "Ignored Build Step"으로 표시된다 (실패 아님). 빌드 로그 첫 줄에 `Vercel: Production 배포('dev' 브랜치) → 빌드`가 보이면 정상.
 
 ## 5. 첫 배포 확인 체크리스트
 
